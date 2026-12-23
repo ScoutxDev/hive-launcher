@@ -70,6 +70,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val _showPageEditor = MutableStateFlow(false)
     val showPageEditor: StateFlow<Boolean> = _showPageEditor.asStateFlow()
 
+    private val _editMode = MutableStateFlow(false)
+    val editMode: StateFlow<Boolean> = _editMode.asStateFlow()
+
     private val _pageOrders = MutableStateFlow(store.loadPageOrders())
     val pageOrders: StateFlow<Map<Int, List<String>>> = _pageOrders.asStateFlow()
 
@@ -256,6 +259,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun setQuery(value: String) {
         _query.value = value
+        if (value.isNotBlank()) _editMode.value = false
+    }
+
+    fun setEditMode(enabled: Boolean) {
+        _editMode.value = enabled
     }
 
     fun setPageEditorVisible(visible: Boolean) {
@@ -269,6 +277,23 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun removeWidget(id: String) {
         updateSettings { it.copy(widgets = it.widgets.filterNot { widget -> widget == id }) }
+    }
+
+    fun setWidgetOrder(order: List<String>) {
+        updateSettings { it.copy(widgets = order) }
+    }
+
+    fun addBottomWidget(id: String) {
+        if (id in _settings.value.bottomWidgets) return
+        updateSettings { it.copy(bottomWidgets = it.bottomWidgets + id) }
+    }
+
+    fun removeBottomWidget(id: String) {
+        updateSettings { it.copy(bottomWidgets = it.bottomWidgets.filterNot { widget -> widget == id }) }
+    }
+
+    fun setBottomWidgetOrder(order: List<String>) {
+        updateSettings { it.copy(bottomWidgets = order) }
     }
 
     fun setPageOrder(pageIndex: Int, order: List<String>) {
@@ -339,6 +364,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         _activePage.value = 0
         _query.value = ""
         _showPageEditor.value = false
+        _editMode.value = false
 
         val dock = buildDefaultDock(_apps.value)
         _dock.value = dock

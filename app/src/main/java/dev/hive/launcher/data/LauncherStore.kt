@@ -24,6 +24,7 @@ class LauncherStore(context: Context) {
         reduceMotion = prefs.getBoolean("reduce_motion", false),
         customWallpaperPath = prefs.getString("custom_wallpaper", null),
         widgets = loadWidgets(),
+        bottomWidgets = loadBottomWidgets(),
     )
 
     fun saveSettings(settings: LauncherSettings) {
@@ -37,6 +38,7 @@ class LauncherStore(context: Context) {
             .putBoolean("reduce_motion", settings.reduceMotion)
             .putString("custom_wallpaper", settings.customWallpaperPath)
             .putString("widgets", writeStringList(settings.widgets).toString())
+            .putString("bottom_widgets", writeStringList(settings.bottomWidgets).toString())
             .apply()
     }
 
@@ -52,6 +54,21 @@ class LauncherStore(context: Context) {
             result
         } catch (_: Exception) {
             DEFAULT_WIDGETS
+        }
+    }
+
+    private fun loadBottomWidgets(): List<String> {
+        val raw = prefs.getString("bottom_widgets", null) ?: return DEFAULT_BOTTOM_WIDGETS
+        return try {
+            val array = JSONArray(raw)
+            val result = mutableListOf<String>()
+            for (i in 0 until array.length()) {
+                val value = array.optString(i, "")
+                if (value.isNotEmpty()) result.add(value)
+            }
+            result
+        } catch (_: Exception) {
+            DEFAULT_BOTTOM_WIDGETS
         }
     }
 

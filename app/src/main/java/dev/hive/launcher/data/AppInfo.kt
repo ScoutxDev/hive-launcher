@@ -75,6 +75,10 @@ val ALL_WIDGET_OPTIONS = listOf(
     WidgetOption("recent", "Recent", "Recently launched apps"),
 )
 
+val BOTTOM_WIDGET_OPTIONS = ALL_WIDGET_OPTIONS.filter { it.id == "weather" || it.id == "recent" }
+
+val DEFAULT_BOTTOM_WIDGETS = listOf("weather", "recent")
+
 data class LauncherSettings(
     val theme: String = "dark",
     val wallpaper: String = "aurora",
@@ -85,6 +89,7 @@ data class LauncherSettings(
     val reduceMotion: Boolean = false,
     val customWallpaperPath: String? = null,
     val widgets: List<String> = DEFAULT_WIDGETS,
+    val bottomWidgets: List<String> = DEFAULT_BOTTOM_WIDGETS,
 )
 
 data class PlaytimeState(
