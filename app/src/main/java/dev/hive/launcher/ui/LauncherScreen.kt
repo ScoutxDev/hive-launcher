@@ -1106,7 +1106,7 @@ fun Dock(
             .padding(horizontal = 24.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
-        LazyRow(
+        Box(
             modifier = Modifier
                 .fillMaxWidth(0.75f)
                 .clip(RoundedCornerShape(28.dp))
@@ -1114,55 +1114,60 @@ fun Dock(
                 .border(1.dp, palette.glassBorder, RoundedCornerShape(28.dp))
                 .pointerInput(Unit) {
                     detectTapGestures(onLongPress = { onLongPressDock() })
-                }
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                },
         ) {
-            items(dock) { entry ->
-                if (entry.isFolder) {
-                    Box(
-                        modifier = Modifier
-                            .size(46.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (palette.dark) Color.White.copy(alpha = 0.08f)
-                                else Color.White.copy(alpha = 0.3f),
-                            )
-                            .border(1.dp, palette.glassBorder, CircleShape)
-                            .pointerInput(entry.name) {
-                                detectTapGestures(onTap = { onFolderClick(entry) })
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = entry.name,
-                            color = palette.ink,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(4.dp),
-                        )
-                    }
-                } else {
-                    val app = apps.firstOrNull { it.packageName == entry.name }
-                    if (app != null) {
-                        AppIcon(
-                            app = app,
-                            settings = settings,
-                            perAppStyle = perAppStyle,
-                            customIcons = customIcons,
-                            palette = palette,
-                            size = 46.dp,
-                            modifier = Modifier.pointerInput(app.packageName) {
-                                detectTapGestures(
-                                    onTap = { onAppClick(app) },
-                                    onLongPress = { onAppLongClick(app) },
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                items(dock) { entry ->
+                    if (entry.isFolder) {
+                        Box(
+                            modifier = Modifier
+                                .size(46.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (palette.dark) Color.White.copy(alpha = 0.08f)
+                                    else Color.White.copy(alpha = 0.3f),
                                 )
-                            },
-                        )
+                                .border(1.dp, palette.glassBorder, CircleShape)
+                                .pointerInput(entry.name) {
+                                    detectTapGestures(onTap = { onFolderClick(entry) })
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                text = entry.name,
+                                color = palette.ink,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(4.dp),
+                            )
+                        }
+                    } else {
+                        val app = apps.firstOrNull { it.packageName == entry.name }
+                        if (app != null) {
+                            AppIcon(
+                                app = app,
+                                settings = settings,
+                                perAppStyle = perAppStyle,
+                                customIcons = customIcons,
+                                palette = palette,
+                                size = 46.dp,
+                                modifier = Modifier.pointerInput(app.packageName) {
+                                    detectTapGestures(
+                                        onTap = { onAppClick(app) },
+                                        onLongPress = { onAppLongClick(app) },
+                                    )
+                                },
+                            )
+                        }
                     }
                 }
             }
