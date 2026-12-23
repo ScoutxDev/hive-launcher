@@ -16,12 +16,14 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.pager.HorizontalPager
@@ -36,6 +38,7 @@ import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.ChangeHistory
 import androidx.compose.material.icons.outlined.Circle
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.outlined.Flag
@@ -69,13 +72,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -84,9 +91,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.hive.launcher.LauncherViewModel
+import dev.hive.launcher.data.ALL_WIDGET_OPTIONS
 import dev.hive.launcher.data.AppInfo
 import dev.hive.launcher.data.DockEntry
 import dev.hive.launcher.data.IconStyle
@@ -141,6 +150,13 @@ data class WallpaperColors(
     val background: List<Color>,
     val blobs: List<Color>,
 )
+
+class DragController {
+    var activeKey by mutableStateOf<String?>(null)
+    var dragOffset by mutableStateOf(Offset.Zero)
+    var pointerRoot by mutableStateOf(Offset.Zero)
+    val bounds = mutableStateMapOf<String, Rect>()
+}
 
 fun wallpaperColors(preset: String, dark: Boolean): WallpaperColors {
     val darkBg = listOf(Color(0xFF060A18), Color(0xFF0B1330), Color(0xFF05070E))
@@ -209,6 +225,13 @@ fun LauncherScreen(
     var editingApp by remember { mutableStateOf<AppInfo?>(null) }
     var openFolderName by remember { mutableStateOf<String?>(null) }
     var dismissedUpdateVersion by remember { mutableStateOf<String?>(null) }
+    var editMode by remember { mutableStateOf(false) }
+    var showWidgetPicker by remember { mutableStateOf(false) }
+    var pendingFolderApps by remember { mutableStateOf<Pair<String, String>?>(null) }
+
+    LaunchedEffect(query) {
+        if (query.isNotBlank() && editMode) editMode = false
+    }
 
     val context = LocalContext.current
     val view = LocalView.current
@@ -234,6 +257,20 @@ fun LauncherScreen(
             viewModel.launchApp(app)
         }
     }
+    val handleAppTap: (AppInfo) -> Unit = { app ->
+        if (editMode) editingApp = app else launchOrOpen(app)
+    }
+    val handleAppLongPress: (AppInfo) -> Unit = { editMode = true }
+
+    val wiggle = rememberInfiniteTransition(label = "edit-mode").animateFloat(
+        initialValue = -2.2f,
+        targetValue = 2.2f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 110, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "edit-mode-angle",
+    )
 
     HiveLauncherTheme(darkTheme = dark) {
         Box(Modifier.fillMaxSize()) {
@@ -278,13 +315,17 @@ fun LauncherScreen(
                             perAppStyle = perAppStyle,
                             customIcons = customIcons,
                             palette = palette,
-                            onAppClick = launchOrOpen,
-                            onAppLongClick = { app -> editingApp = app },
+                            onAppClick = handleAppTap,
+                            onAppLongClick = { },
+                            editMode = false,
+                            wiggle = wiggle,
+                            onReorder = { },
                         )
                     } else if (pages.isNotEmpty()) {
                         HorizontalPager(
                             state = pagerState,
                             modifier = Modifier.fillMaxSize(),
+                            userScrollEnabled = !editMode,
                         ) { pageIndex ->
                             val page = pages.getOrNull(pageIndex) ?: return@HorizontalPager
                             when (page.type) {
@@ -297,6 +338,10 @@ fun LauncherScreen(
                                     customIcons = customIcons,
                                     palette = palette,
                                     onLaunch = launchOrOpen,
+                                    editMode = editMode,
+                                    wiggle = wiggle,
+                                    onEnterEditMode = { editMode = true },
+                                    onRemoveWidget = viewModel::removeWidget,
                                     modifier = Modifier.fillMaxSize(),
                                 )
                                 else -> AppsGrid(
@@ -308,10 +353,53 @@ fun LauncherScreen(
                                     perAppStyle = perAppStyle,
                                     customIcons = customIcons,
                                     palette = palette,
-                                    onAppClick = launchOrOpen,
-                                    onAppLongClick = { app -> editingApp = app },
+                                    onAppClick = handleAppTap,
+                                    onAppLongClick = handleAppLongPress,
+                                    editMode = editMode,
+                                    wiggle = wiggle,
+                                    onReorder = { newOrder ->
+                                        viewModel.setPageOrder(pageIndex, newOrder)
+                                    },
                                 )
                             }
+                        }
+                    }
+
+                    if (editMode) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(6.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(palette.card.copy(alpha = 0.92f))
+                                .border(1.dp, palette.glassBorder, RoundedCornerShape(999.dp))
+                                .tapToDismiss { editMode = false }
+                                .padding(horizontal = 14.dp, vertical = 7.dp),
+                        ) {
+                            Text(
+                                text = "Done",
+                                color = palette.ink,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(6.dp)
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(palette.card.copy(alpha = 0.92f))
+                                .border(1.dp, palette.glassBorder, CircleShape)
+                                .clickable { showWidgetPicker = true },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Add,
+                                contentDescription = "Add widget",
+                                tint = palette.ink,
+                                modifier = Modifier.size(22.dp),
+                            )
                         }
                     }
                 }
@@ -324,9 +412,15 @@ fun LauncherScreen(
                         perAppStyle = perAppStyle,
                         customIcons = customIcons,
                         palette = palette,
-                        onAppClick = launchOrOpen,
-                        onAppLongClick = { app -> editingApp = app },
+                        onAppClick = handleAppTap,
+                        onAppLongClick = handleAppLongPress,
                         onFolderClick = { entry -> openFolderName = entry.name },
+                        editMode = editMode,
+                        wiggle = wiggle,
+                        onReorderDock = viewModel::reorderDock,
+                        onDropAppsTogether = { source, target ->
+                            pendingFolderApps = source to target
+                        },
                     )
                 }
 
@@ -422,6 +516,36 @@ fun LauncherScreen(
                     onRequestDefaultHome = onRequestDefaultHome,
                     onCheckUpdates = { viewModel.checkForUpdates(force = true) },
                     onInstallUpdate = { info -> viewModel.downloadAndInstallUpdate(info) },
+                )
+            }
+
+            if (showWidgetPicker) {
+                WidgetPickerOverlay(
+                    availableWidgets = ALL_WIDGET_OPTIONS.filter { option -> option.id !in settings.widgets },
+                    palette = palette,
+                    onAdd = { id ->
+                        viewModel.addWidget(id)
+                        showWidgetPicker = false
+                        if (pages.getOrNull(activePage)?.type != PageType.WIDGETS) {
+                            val widgetPage = pages.indexOfFirst { it.type == PageType.WIDGETS }
+                            if (widgetPage >= 0) {
+                                viewModel.setActivePage(widgetPage)
+                                viewModel.setQuery("")
+                            }
+                        }
+                    },
+                    onDismiss = { showWidgetPicker = false },
+                )
+            }
+
+            pendingFolderApps?.let { (source, target) ->
+                FolderNamePromptOverlay(
+                    palette = palette,
+                    onDismiss = { pendingFolderApps = null },
+                    onCreate = { name ->
+                        viewModel.createFolderFromDockApps(source, target, name)
+                        pendingFolderApps = null
+                    },
                 )
             }
 
@@ -645,17 +769,24 @@ fun AppTile(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
+    interactive: Boolean = true,
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
-            .pointerInput(app.packageName) {
-                detectTapGestures(
-                    onTap = { onClick() },
-                    onLongPress = { onLongClick() },
-                )
-            }
+            .then(
+                if (interactive) {
+                    Modifier.pointerInput(app.packageName) {
+                        detectTapGestures(
+                            onTap = { onClick() },
+                            onLongPress = { onLongClick() },
+                        )
+                    }
+                } else {
+                    Modifier
+                },
+            )
             .padding(4.dp),
     ) {
         AppIcon(
@@ -689,6 +820,9 @@ fun AppsGrid(
     palette: LauncherPalette,
     onAppClick: (AppInfo) -> Unit,
     onAppLongClick: (AppInfo) -> Unit,
+    editMode: Boolean,
+    wiggle: State<Float>,
+    onReorder: (List<String>) -> Unit,
 ) {
     if (apps.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -696,6 +830,25 @@ fun AppsGrid(
         }
         return
     }
+    val controller = remember { DragController() }
+
+    fun finishDrag(draggedPackage: String) {
+        val pointer = controller.pointerRoot
+        val targetPackage = controller.bounds.entries
+            .firstOrNull { (key, bounds) -> key != draggedPackage && bounds.contains(pointer) }
+            ?.key
+        controller.activeKey = null
+        controller.dragOffset = Offset.Zero
+        if (targetPackage == null) return
+        val from = apps.indexOfFirst { it.packageName == draggedPackage }
+        val to = apps.indexOfFirst { it.packageName == targetPackage }
+        if (from < 0 || to < 0 || from == to) return
+        val newOrder = apps.map { it.packageName }.toMutableList()
+        val moved = newOrder.removeAt(from)
+        newOrder.add(to.coerceIn(0, newOrder.size), moved)
+        onReorder(newOrder)
+    }
+
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 78.dp),
         modifier = Modifier.fillMaxSize(),
@@ -704,16 +857,75 @@ fun AppsGrid(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         gridItems(apps, key = { it.componentName.flattenToString() }) { app ->
-            AppTile(
-                app = app,
-                settings = settings,
-                perAppStyle = perAppStyle,
-                customIcons = customIcons,
-                palette = palette,
-                onClick = { onAppClick(app) },
-                onLongClick = { onAppLongClick(app) },
-                modifier = Modifier.fillMaxWidth(),
-            )
+            val key = app.packageName
+            var coords by remember(key) { mutableStateOf<LayoutCoordinates?>(null) }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .zIndex(if (controller.activeKey == key) 2f else 0f)
+                    .onGloballyPositioned { layout ->
+                        coords = layout
+                        val topLeft = layout.localToRoot(Offset.Zero)
+                        val size = layout.size
+                        controller.bounds[key] = Rect(
+                            topLeft.x,
+                            topLeft.y,
+                            topLeft.x + size.width,
+                            topLeft.y + size.height,
+                        )
+                    }
+                    .graphicsLayer {
+                        rotationZ = if (editMode) wiggle.value else 0f
+                        val dragging = controller.activeKey == key
+                        translationX = if (dragging) controller.dragOffset.x else 0f
+                        translationY = if (dragging) controller.dragOffset.y else 0f
+                        scaleX = if (dragging) 1.08f else 1f
+                        scaleY = if (dragging) 1.08f else 1f
+                    }
+                    .pointerInput(key, editMode) {
+                        detectTapGestures(
+                            onTap = { onAppClick(app) },
+                            onLongPress = { if (!editMode) onAppLongClick(app) },
+                        )
+                    }
+                    .then(
+                        if (editMode) {
+                            Modifier.pointerInput(key) {
+                                detectDragGestures(
+                                    onDragStart = { offset ->
+                                        controller.activeKey = key
+                                        controller.dragOffset = Offset.Zero
+                                        controller.pointerRoot = coords?.localToRoot(offset) ?: Offset.Zero
+                                    },
+                                    onDrag = { change, dragAmount ->
+                                        change.consume()
+                                        controller.dragOffset += dragAmount
+                                        controller.pointerRoot += dragAmount
+                                    },
+                                    onDragEnd = { finishDrag(key) },
+                                    onDragCancel = {
+                                        controller.activeKey = null
+                                        controller.dragOffset = Offset.Zero
+                                    },
+                                )
+                            }
+                        } else {
+                            Modifier
+                        },
+                    ),
+            ) {
+                AppTile(
+                    app = app,
+                    settings = settings,
+                    perAppStyle = perAppStyle,
+                    customIcons = customIcons,
+                    palette = palette,
+                    onClick = { onAppClick(app) },
+                    onLongClick = { if (!editMode) onAppLongClick(app) },
+                    modifier = Modifier.fillMaxWidth(),
+                    interactive = false,
+                )
+            }
         }
     }
 }
@@ -744,6 +956,10 @@ fun WidgetsDashboard(
     customIcons: Map<String, String>,
     palette: LauncherPalette,
     onLaunch: (AppInfo) -> Unit,
+    editMode: Boolean,
+    wiggle: State<Float>,
+    onEnterEditMode: () -> Unit,
+    onRemoveWidget: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val game = recent.asSequence()
@@ -751,65 +967,215 @@ fun WidgetsDashboard(
         .firstOrNull { it.isGame }
         ?: apps.firstOrNull { it.isGame }
 
-    BoxWithConstraints(modifier.fillMaxSize()) {
-        val wide = maxWidth > maxHeight
-        if (wide) {
-            Row(
-                modifier = Modifier.fillMaxSize(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                ContinuePlayingCard(
-                    game = game,
-                    playtime = playtime,
-                    settings = settings,
-                    perAppStyle = perAppStyle,
-                    customIcons = customIcons,
-                    palette = palette,
-                    onLaunch = onLaunch,
-                    modifier = Modifier.weight(1.2f).fillMaxHeight(),
+    val activeWidgets = remember(settings.widgets) {
+        settings.widgets.filter { id -> ALL_WIDGET_OPTIONS.any { it.id == id } }
+    }
+
+    if (activeWidgets.isEmpty()) {
+        Box(modifier, contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "No widgets",
+                    color = palette.ink,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
                 )
-                Column(
-                    modifier = Modifier.weight(0.8f).fillMaxHeight(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = if (editMode) "Tap + to add a widget" else "Long press the Home page, then tap +",
+                    color = palette.inkMuted,
+                    fontSize = 11.sp,
+                )
+            }
+        }
+        return
+    }
+
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(2),
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        activeWidgets.forEach { widgetId ->
+            item(
+                key = widgetId,
+                span = { GridItemSpan(if (widgetId == "continue") 2 else 1) },
+            ) {
+                WidgetSlot(
+                    widgetId = widgetId,
+                    editMode = editMode,
+                    wiggle = wiggle,
+                    palette = palette,
+                    onEnterEditMode = onEnterEditMode,
+                    onRemove = { onRemoveWidget(widgetId) },
                 ) {
-                    PlaytimeCard(
-                        playtime = playtime,
-                        palette = palette,
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
-                    )
-                    BatteryCard(
-                        palette = palette,
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
-                    )
+                    when (widgetId) {
+                        "continue" -> ContinuePlayingCard(
+                            game = game,
+                            playtime = playtime,
+                            settings = settings,
+                            perAppStyle = perAppStyle,
+                            customIcons = customIcons,
+                            palette = palette,
+                            onLaunch = onLaunch,
+                            modifier = Modifier.fillMaxWidth().height(150.dp),
+                        )
+                        "playtime" -> PlaytimeCard(
+                            playtime = playtime,
+                            palette = palette,
+                            modifier = Modifier.fillMaxWidth().height(142.dp),
+                        )
+                        "battery" -> BatteryCard(
+                            palette = palette,
+                            modifier = Modifier.fillMaxWidth().height(142.dp),
+                        )
+                        "weather" -> WeatherWidgetCard(
+                            palette = palette,
+                            modifier = Modifier.fillMaxWidth().height(142.dp),
+                        )
+                        "recent" -> RecentWidgetCard(
+                            apps = apps,
+                            recent = recent,
+                            settings = settings,
+                            perAppStyle = perAppStyle,
+                            customIcons = customIcons,
+                            palette = palette,
+                            onLaunch = onLaunch,
+                            modifier = Modifier.fillMaxWidth().height(142.dp),
+                        )
+                    }
                 }
             }
-        } else {
-            Column(
-                modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+        }
+    }
+}
+
+@Composable
+private fun WidgetSlot(
+    widgetId: String,
+    editMode: Boolean,
+    wiggle: State<Float>,
+    palette: LauncherPalette,
+    onEnterEditMode: () -> Unit,
+    onRemove: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .graphicsLayer { rotationZ = if (editMode) wiggle.value else 0f }
+            .pointerInput(editMode, widgetId) {
+                detectTapGestures(onLongPress = { if (!editMode) onEnterEditMode() })
+            },
+    ) {
+        content()
+        if (editMode) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(8.dp)
+                    .size(26.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.65f))
+                    .clickable { onRemove() },
+                contentAlignment = Alignment.Center,
             ) {
-                ContinuePlayingCard(
-                    game = game,
-                    playtime = playtime,
-                    settings = settings,
-                    perAppStyle = perAppStyle,
-                    customIcons = customIcons,
-                    palette = palette,
-                    onLaunch = onLaunch,
-                    modifier = Modifier.weight(1.2f).fillMaxWidth(),
+                Icon(
+                    imageVector = Icons.Outlined.Close,
+                    contentDescription = "Remove widget",
+                    tint = Color.White,
+                    modifier = Modifier.size(16.dp),
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WeatherWidgetCard(
+    palette: LauncherPalette,
+    modifier: Modifier = Modifier,
+) {
+    GlassCard(modifier = modifier, palette = palette) {
+        Text(
+            text = "Weather",
+            color = palette.inkMuted,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.sp,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "72°",
+            color = palette.ink,
+            fontSize = 32.sp,
+            fontWeight = FontWeight.ExtraBold,
+        )
+        Text(
+            text = "Sunny · Cupertino",
+            color = palette.inkMuted,
+            fontSize = 10.sp,
+        )
+    }
+}
+
+@Composable
+private fun RecentWidgetCard(
+    apps: List<AppInfo>,
+    recent: List<String>,
+    settings: LauncherSettings,
+    perAppStyle: Map<String, IconStyle>,
+    customIcons: Map<String, String>,
+    palette: LauncherPalette,
+    onLaunch: (AppInfo) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val recentApps = remember(recent, apps) {
+        recent.asSequence()
+            .mapNotNull { pkg -> apps.firstOrNull { it.packageName == pkg && !it.isHiveSettings } }
+            .take(3)
+            .toList()
+    }
+    GlassCard(modifier = modifier, palette = palette) {
+        Text(
+            text = "Recent",
+            color = palette.inkMuted,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.sp,
+        )
+        Spacer(Modifier.height(4.dp))
+        if (recentApps.isEmpty()) {
+            Text("No recent apps", color = palette.inkMuted, fontSize = 10.sp)
+        } else {
+            recentApps.forEach { app ->
                 Row(
-                    modifier = Modifier.weight(0.8f).fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .pointerInput(app.packageName) {
+                            detectTapGestures(onTap = { onLaunch(app) })
+                        }
+                        .padding(vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    PlaytimeCard(
-                        playtime = playtime,
+                    AppIcon(
+                        app = app,
+                        settings = settings,
+                        perAppStyle = perAppStyle,
+                        customIcons = customIcons,
                         palette = palette,
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        size = 26.dp,
                     )
-                    BatteryCard(
-                        palette = palette,
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = app.label,
+                        color = palette.ink,
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -1152,7 +1518,43 @@ fun Dock(
     onAppClick: (AppInfo) -> Unit,
     onAppLongClick: (AppInfo) -> Unit,
     onFolderClick: (DockEntry) -> Unit,
+    editMode: Boolean,
+    wiggle: State<Float>,
+    onReorderDock: (List<DockEntry>) -> Unit,
+    onDropAppsTogether: (String, String) -> Unit,
 ) {
+    val controller = remember { DragController() }
+
+    LaunchedEffect(editMode) {
+        if (!editMode) {
+            controller.activeKey = null
+            controller.dragOffset = Offset.Zero
+        }
+    }
+
+    fun finishDrag(entry: DockEntry, key: String) {
+        val pointer = controller.pointerRoot
+        val targetKey = controller.bounds.entries
+            .firstOrNull { (otherKey, bounds) -> otherKey != key && bounds.contains(pointer) }
+            ?.key
+        controller.activeKey = null
+        controller.dragOffset = Offset.Zero
+        if (targetKey == null) return
+        val targetEntry = dock.firstOrNull { dockKey(it) == targetKey } ?: return
+        if (!targetEntry.isFolder) {
+            onDropAppsTogether(entry.name, targetEntry.name)
+        } else {
+            val from = dock.indexOf(entry)
+            val to = dock.indexOf(targetEntry)
+            if (from >= 0 && to >= 0 && from != to) {
+                val updated = dock.toMutableList()
+                updated.removeAt(from)
+                updated.add(to.coerceIn(0, updated.size), entry)
+                onReorderDock(updated)
+            }
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -1173,11 +1575,12 @@ fun Dock(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                items(dock) { entry ->
+                items(dock, key = { dockKey(it) }) { entry ->
                     if (entry.isFolder) {
                         Box(
                             modifier = Modifier
                                 .size(46.dp)
+                                .graphicsLayer { rotationZ = if (editMode) wiggle.value else 0f }
                                 .clip(CircleShape)
                                 .background(
                                     if (palette.dark) Color.White.copy(alpha = 0.08f)
@@ -1203,20 +1606,71 @@ fun Dock(
                     } else {
                         val app = apps.firstOrNull { it.packageName == entry.name }
                         if (app != null) {
-                            AppIcon(
-                                app = app,
-                                settings = settings,
-                                perAppStyle = perAppStyle,
-                                customIcons = customIcons,
-                                palette = palette,
-                                size = 46.dp,
-                                modifier = Modifier.pointerInput(app.packageName) {
-                                    detectTapGestures(
-                                        onTap = { onAppClick(app) },
-                                        onLongPress = { onAppLongClick(app) },
-                                    )
-                                },
-                            )
+                            val key = "a:${app.packageName}"
+                            var coords by remember(key) { mutableStateOf<LayoutCoordinates?>(null) }
+                            Box(
+                                modifier = Modifier
+                                    .zIndex(if (controller.activeKey == key) 2f else 0f)
+                                    .onGloballyPositioned { layout ->
+                                        coords = layout
+                                        val topLeft = layout.localToRoot(Offset.Zero)
+                                        val size = layout.size
+                                        controller.bounds[key] = Rect(
+                                            topLeft.x,
+                                            topLeft.y,
+                                            topLeft.x + size.width,
+                                            topLeft.y + size.height,
+                                        )
+                                    }
+                                    .graphicsLayer {
+                                        rotationZ = if (editMode) wiggle.value else 0f
+                                        val dragging = controller.activeKey == key
+                                        translationX = if (dragging) controller.dragOffset.x else 0f
+                                        translationY = if (dragging) controller.dragOffset.y else 0f
+                                        scaleX = if (dragging) 1.1f else 1f
+                                        scaleY = if (dragging) 1.1f else 1f
+                                    }
+                                    .pointerInput(key, editMode) {
+                                        detectTapGestures(
+                                            onTap = { onAppClick(app) },
+                                            onLongPress = { if (!editMode) onAppLongClick(app) },
+                                        )
+                                    }
+                                    .then(
+                                        if (editMode) {
+                                            Modifier.pointerInput(key) {
+                                                detectDragGestures(
+                                                    onDragStart = { offset ->
+                                                        controller.activeKey = key
+                                                        controller.dragOffset = Offset.Zero
+                                                        controller.pointerRoot = coords?.localToRoot(offset) ?: Offset.Zero
+                                                    },
+                                                    onDrag = { change, dragAmount ->
+                                                        change.consume()
+                                                        controller.dragOffset += dragAmount
+                                                        controller.pointerRoot += dragAmount
+                                                    },
+                                                    onDragEnd = { finishDrag(entry, key) },
+                                                    onDragCancel = {
+                                                        controller.activeKey = null
+                                                        controller.dragOffset = Offset.Zero
+                                                    },
+                                                )
+                                            }
+                                        } else {
+                                            Modifier
+                                        },
+                                    ),
+                            ) {
+                                AppIcon(
+                                    app = app,
+                                    settings = settings,
+                                    perAppStyle = perAppStyle,
+                                    customIcons = customIcons,
+                                    palette = palette,
+                                    size = 46.dp,
+                                )
+                            }
                         }
                     }
                 }
@@ -1402,6 +1856,8 @@ private fun BottomRecentCard(
         }
     }
 }
+
+private fun dockKey(entry: DockEntry): String = if (entry.isFolder) "f:${entry.name}" else "a:${entry.name}"
 
 private fun pageBaseApps(apps: List<AppInfo>, type: PageType): List<AppInfo> = when (type) {
     PageType.GAMES -> apps.filter { it.isGame }

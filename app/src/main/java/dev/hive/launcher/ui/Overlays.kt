@@ -46,6 +46,7 @@ import dev.hive.launcher.data.LauncherSettings
 import dev.hive.launcher.data.PageConfig
 import dev.hive.launcher.data.PageType
 import dev.hive.launcher.data.UpdateInfo
+import dev.hive.launcher.data.WidgetOption
 
 @Composable
 fun Modifier.tapToDismiss(onDismiss: () -> Unit): Modifier = clickable(
@@ -409,6 +410,151 @@ fun AppEditorOverlay(
                         MiniButton(text = "Upload", palette = palette) { picker.launch("image/*") }
                         MiniButton(text = "Remove", palette = palette, enabled = hasCustom, onClick = onClear)
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun WidgetPickerOverlay(
+    availableWidgets: List<WidgetOption>,
+    palette: LauncherPalette,
+    onAdd: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.55f))
+            .tapToDismiss(onDismiss),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth(0.82f)
+                .heightIn(max = 420.dp)
+                .clip(RoundedCornerShape(26.dp))
+                .background(palette.card)
+                .border(1.dp, palette.glassBorder, RoundedCornerShape(26.dp))
+                .consumeTaps()
+                .padding(18.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Add a widget",
+                    color = palette.ink,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                TextButton(onClick = onDismiss) { Text("Done", fontWeight = FontWeight.Bold) }
+            }
+            Spacer(Modifier.height(6.dp))
+            if (availableWidgets.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(80.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("All widgets are already added", color = palette.inkMuted, fontSize = 12.sp)
+                }
+            } else {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    availableWidgets.forEach { option ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { onAdd(option.id) }
+                                .padding(horizontal = 6.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = option.title,
+                                    color = palette.ink,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Text(
+                                    text = option.description,
+                                    color = palette.inkMuted,
+                                    fontSize = 10.sp,
+                                )
+                            }
+                            Text(
+                                text = "Add",
+                                color = palette.accent,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun FolderNamePromptOverlay(
+    palette: LauncherPalette,
+    onDismiss: () -> Unit,
+    onCreate: (String) -> Unit,
+) {
+    var name by remember { mutableStateOf("") }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.55f))
+            .tapToDismiss(onDismiss),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth(0.82f)
+                .clip(RoundedCornerShape(26.dp))
+                .background(palette.card)
+                .border(1.dp, palette.glassBorder, RoundedCornerShape(26.dp))
+                .consumeTaps()
+                .padding(20.dp),
+        ) {
+            Text(
+                text = "Name your folder",
+                color = palette.ink,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.ExtraBold,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Drag one app onto another to group them.",
+                color = palette.inkMuted,
+                fontSize = 11.sp,
+            )
+            Spacer(Modifier.height(10.dp))
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it.take(14) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                placeholder = { Text("Folder name") },
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onClick = onDismiss) { Text("Cancel") }
+                Spacer(Modifier.width(6.dp))
+                Button(
+                    onClick = { onCreate(name) },
+                    enabled = name.isNotBlank(),
+                ) {
+                    Text("Create")
                 }
             }
         }
