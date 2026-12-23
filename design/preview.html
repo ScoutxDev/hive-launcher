@@ -1,0 +1,1809 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Hive Launcher — iOS-style Thor Mockup</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background: radial-gradient(1200px 700px at 50% -10%, #1b2330 0%, #0b0d10 62%);
+    color: #c9d1dd;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    display: flex;
+    justify-content: center;
+    padding: 22px 16px 40px;
+  }
+  .page { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; max-width: 900px; }
+  .page-top { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .page-title { font-size: 12px; letter-spacing: .16em; text-transform: uppercase; color: #8b97a8; }
+  .page-top button {
+    background: #171c24; color: #c9d1dd; border: 1px solid #2a3140; border-radius: 999px;
+    padding: 7px 12px; font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit;
+  }
+  .page-top button:hover { border-color: #3a4354; }
+  .page-actions { display: flex; gap: 8px; }
+  .page-note { font-size: 12px; color: #8b97a8; text-align: center; line-height: 1.5; margin: 0; max-width: 640px; }
+
+  .stage { width: 100%; overflow: hidden; display: flex; justify-content: center; }
+  .thor {
+    width: 800px;
+    flex: 0 0 auto;
+    transform-origin: top center;
+    --ink: #FFFFFF;
+    --ink-muted: rgba(255,255,255,.72);
+    --ink-shadow: 0 1px 3px rgba(0,0,0,.35);
+    --ring: rgba(255,255,255,.34);
+    --icon-bg: rgba(255,255,255,.05);
+    --editor-bg: rgba(8,11,18,.82);
+    --glass: rgba(255,255,255,.13);
+    --glass-border: rgba(255,255,255,.22);
+    --glass-shadow: 0 12px 30px rgba(0,0,0,.35);
+    --shell-1: #343a44;
+    --shell-2: #161a20;
+    --shell-3: #0a0c10;
+    --led: #5be4ff;
+    color: var(--ink);
+    font-family: inherit;
+  }
+  .thor[data-theme="light"] {
+    --ink: #0B1220;
+    --ink-muted: rgba(11,18,32,.62);
+    --ink-shadow: none;
+    --ring: rgba(11,18,32,.28);
+    --icon-bg: rgba(0,0,0,.035);
+    --editor-bg: rgba(248,250,255,.9);
+    --glass: rgba(255,255,255,.55);
+    --glass-border: rgba(255,255,255,.8);
+    --glass-shadow: 0 12px 30px rgba(31,45,80,.16);
+  }
+
+  /* ---------- HARDWARE ---------- */
+  .lid {
+    position: relative;
+    padding: 14px 16px 8px;
+    border-radius: 34px 34px 8px 8px;
+    background: linear-gradient(160deg, var(--shell-1), var(--shell-2) 55%, #0d1014);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 18px 40px rgba(0,0,0,.45);
+  }
+  .top-bezel {
+    padding: 9px;
+    background: #04060a;
+    border-radius: 20px;
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.05);
+  }
+  .screen { position: relative; overflow: hidden; }
+
+  .hinge {
+    height: 22px; margin: 0 14px; position: relative; z-index: 2;
+    background: linear-gradient(180deg, #262b33 0%, #0b0d11 55%, #191d23 100%);
+    border-radius: 6px;
+    box-shadow: 0 4px 10px rgba(0,0,0,.4);
+  }
+  .hinge::before, .hinge::after {
+    content: ""; position: absolute; top: 50%; width: 46px; height: 22px; transform: translateY(-50%);
+    background: linear-gradient(180deg, #2f353e, #0e1116);
+    border-radius: 8px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.1);
+  }
+  .hinge::before { left: 12px; }
+  .hinge::after { right: 12px; }
+
+  .base {
+    position: relative;
+    padding: 12px 16px 16px;
+    border-radius: 8px 8px 36px 36px;
+    background: linear-gradient(160deg, #30353e, var(--shell-2) 55%, #0c0f13);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 20px 44px rgba(0,0,0,.5);
+  }
+  .triggers { position: absolute; top: -13px; display: flex; gap: 6px; z-index: 4; }
+  .triggers.left { left: 26px; }
+  .triggers.right { right: 26px; }
+  .triggers span {
+    width: 56px; height: 26px; display: grid; place-items: center;
+    font-size: 9px; font-weight: 700; letter-spacing: .06em; color: #8d99aa;
+    background: linear-gradient(180deg, #232830, #12151a);
+    border-radius: 10px 10px 4px 4px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 2px 6px rgba(0,0,0,.4);
+  }
+
+  .base-grid {
+    position: relative; z-index: 2;
+    display: grid; grid-template-columns: 150px 1fr 150px; gap: 14px; align-items: center;
+  }
+  .ctrl-left, .ctrl-right { display: flex; flex-direction: column; align-items: center; gap: 18px; padding-top: 6px; }
+
+  .stick {
+    position: relative; width: 66px; height: 66px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #3a4150, #15181e 70%);
+    box-shadow: 0 0 0 3px #141820, 0 0 16px rgba(91,228,255,.45), inset 0 0 0 2px rgba(255,255,255,.06);
+  }
+  .stick-ring { position: absolute; inset: 6px; border-radius: 50%; box-shadow: 0 0 0 2px rgba(91,228,255,.85), 0 0 14px rgba(91,228,255,.5); }
+  .stick-cap {
+    position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; margin: -20px 0 0 -20px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #4a5262, #1a1e26 72%);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 4px 8px rgba(0,0,0,.5);
+  }
+
+  .dpad { position: relative; width: 72px; height: 72px; }
+  .dpad-arm {
+    position: absolute;
+    background: linear-gradient(180deg, #2b3039, #171b21);
+    box-shadow: 0 2px 5px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.1);
+  }
+  .dpad-arm.up { left: 25px; top: 0; width: 22px; height: 36px; border-radius: 6px 6px 0 0; }
+  .dpad-arm.down { left: 25px; bottom: 0; width: 22px; height: 36px; border-radius: 0 0 6px 6px; }
+  .dpad-arm.left { left: 0; top: 25px; width: 36px; height: 22px; border-radius: 6px 0 0 6px; }
+  .dpad-arm.right { right: 0; top: 25px; width: 36px; height: 22px; border-radius: 0 6px 6px 0; }
+  .dpad-center { position: absolute; left: 25px; top: 25px; width: 22px; height: 22px; background: #20252d; z-index: 2; box-shadow: inset 0 0 0 1px rgba(255,255,255,.05); }
+
+  .face { position: relative; width: 80px; height: 80px; }
+  .face-btn {
+    position: absolute; width: 27px; height: 27px; border-radius: 50%;
+    display: grid; place-items: center; font-size: 10px; font-weight: 800;
+    background: linear-gradient(180deg, #2b3039, #171b21);
+    box-shadow: 0 2px 5px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.12);
+  }
+  .face-btn.y { left: 26px; top: 0; color: #f2c74b; }
+  .face-btn.x { left: 0; top: 26px; color: #5aa9ff; }
+  .face-btn.b { right: 0; top: 26px; color: #ff6b6b; }
+  .face-btn.a { left: 26px; bottom: 0; color: #5fd97a; }
+
+  .bottom-bezel { padding: 8px; background: #04060a; border-radius: 16px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.05); }
+  .bottom-screen { aspect-ratio: 16 / 10; border-radius: 10px; }
+
+  .base-strip { position: relative; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 10px 0 2px; }
+  .strip-btn {
+    height: 26px; padding: 0 14px; border-radius: 999px; border: 0;
+    background: linear-gradient(180deg, #242a33, #12151b);
+    color: #93a0b2; font-size: 9.5px; font-weight: 700; letter-spacing: .08em;
+    cursor: pointer; font-family: inherit;
+    box-shadow: 0 2px 5px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.1);
+  }
+  .strip-btn:active { transform: translateY(1px); }
+  .strip-home { color: #cfe2ff; }
+
+  .speaker {
+    position: absolute; bottom: 12px; width: 44px; height: 14px; opacity: .35;
+    background-image: radial-gradient(#000 1.2px, transparent 1.3px);
+    background-size: 6px 6px;
+  }
+  .speaker.l { left: 24px; }
+  .speaker.r { right: 24px; }
+
+  /* ---------- WALLPAPER (Apple-OS-style ribbons) ---------- */
+  .wallpaper { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
+  .wallpaper svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .wallpaper .wall-light { display: none; }
+  .thor[data-theme="light"] .wallpaper .wall-dark { display: none; }
+  .thor[data-theme="light"] .wallpaper .wall-light { display: block; }
+
+  .glass {
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
+    -webkit-backdrop-filter: blur(22px) saturate(170%);
+    backdrop-filter: blur(22px) saturate(170%);
+    box-shadow: var(--glass-shadow), inset 0 1px 0 rgba(255,255,255,.25);
+  }
+
+  /* ---------- TOP SCREEN (iOS home) ---------- */
+  .top-screen { aspect-ratio: 16 / 9; border-radius: 12px; display: flex; flex-direction: column; }
+  .ios-status {
+    position: relative; z-index: 7; flex: none; height: 28px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 4px 18px 0; color: var(--ink); font-size: 12.5px; font-weight: 700;
+    letter-spacing: .02em; text-shadow: var(--ink-shadow);
+  }
+  .ios-status-icons { display: flex; align-items: center; gap: 5px; }
+  .ios-home { position: relative; z-index: 1; flex: 1; min-height: 0; overflow: hidden; }
+  .ios-grid {
+    height: 100%; overflow-y: auto; align-content: start; scrollbar-width: none;
+    display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px 8px; padding: 6px 18px 0;
+  }
+  .ios-grid::-webkit-scrollbar { display: none; }
+  .top-empty { display: none; padding: 40px; text-align: center; color: var(--ink-muted); font-size: 13px; }
+  .top-empty.show { display: block; }
+
+  .app {
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    background: transparent; border: 0; padding: 4px 2px; border-radius: 18px;
+    cursor: pointer; color: var(--ink); font-family: inherit;
+    transition: transform .15s, background .15s;
+  }
+  .app:hover { background: rgba(255,255,255,.08); }
+  .app:active { transform: scale(.94); }
+  .app-icon {
+    position: relative; width: 54px; height: 54px; border-radius: 50%;
+    display: grid; place-items: center; font-size: 26px; line-height: 1;
+    overflow: hidden;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 6px 14px rgba(0,0,0,.28);
+  }
+  .app-icon::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(180deg, rgba(255,255,255,.28), rgba(255,255,255,0) 48%);
+  }
+  .app-name {
+    font-size: 11px; line-height: 1.16; text-align: center; max-width: 80px;
+    color: var(--ink); text-shadow: var(--ink-shadow);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+
+  .dock {
+    position: relative; z-index: 1; flex: none;
+    align-self: center; width: fit-content; max-width: min(70%, 470px);
+    margin: 0 auto 16px; padding: 7px 10px;
+    display: flex; align-items: center; gap: 10px;
+    border-radius: 24px;
+    overflow-x: auto; overflow-y: hidden;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+  .dock::-webkit-scrollbar { display: none; }
+  .dock-item {
+    flex: 0 0 auto; scroll-snap-align: start; border: 0; background: transparent;
+    padding: 0; cursor: pointer; font-family: inherit;
+  }
+  .dock-icon {
+    position: relative; width: 46px; height: 46px; border-radius: 50%;
+    display: grid; place-items: center; font-size: 22px; line-height: 1; overflow: hidden;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 6px 14px rgba(0,0,0,.25);
+  }
+  .dock-icon::after {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(180deg, rgba(255,255,255,.28), rgba(255,255,255,0) 48%);
+  }
+
+  /* ---------- TOP WIDGETS ---------- */
+  .ios-widgets { display: none; height: 100%; padding: 12px 18px 0; grid-template-columns: 1.2fr .8fr; grid-template-rows: 1fr 1fr; gap: 12px; align-content: stretch; overflow: hidden; }
+  .ios-widgets.show { display: grid; }
+  .tile {
+    min-height: 0; border-radius: 22px; padding: 12px 14px; overflow: hidden;
+    display: flex; flex-direction: column;
+    background: var(--glass); border: 1px solid var(--glass-border);
+    -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%);
+    box-shadow: var(--glass-shadow); color: var(--ink);
+  }
+  .tile.weather { background: linear-gradient(160deg, rgba(56,132,255,.9), rgba(120,90,255,.85)); border-color: rgba(255,255,255,.3); color: #fff; }
+  .tile-head { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 700; opacity: .85; }
+  .tile-big { font-size: 30px; font-weight: 800; margin-top: 6px; line-height: 1.05; }
+  .tile-sub { font-size: 11px; opacity: .85; margin-top: 2px; }
+  .tile-clock-time { font-size: 32px; font-weight: 800; letter-spacing: -.5px; margin-top: 6px; line-height: 1.05; }
+  .tile-clock-date { font-size: 11px; opacity: .85; margin-top: 3px; }
+  .tile-apps { display: flex; gap: 12px; margin-top: 10px; }
+  .tile-app { display: flex; flex-direction: column; align-items: center; gap: 4px; background: transparent; border: 0; padding: 0; color: inherit; cursor: pointer; font-family: inherit; }
+  .tile-app-name { font-size: 9px; max-width: 56px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: .9; }
+  .tile .recent-icon { width: 36px; height: 36px; font-size: 18px; }
+  .tile .recent-icon svg { width: 20px; height: 20px; }
+  .tile-list { display: flex; flex-direction: column; gap: 6px; margin-top: 9px; }
+  .tile-row { display: flex; align-items: center; gap: 8px; background: transparent; border: 0; padding: 0; color: inherit; cursor: pointer; font-family: inherit; text-align: left; }
+  .tile-row .recent-icon { width: 26px; height: 26px; font-size: 13px; }
+  .tile-row .recent-icon svg { width: 15px; height: 15px; }
+  .tile-row-name { font-size: 11px; font-weight: 600; }
+
+  /* ---------- PANEL EDIT BUTTON ---------- */
+  .panel-edit {
+    border: 1px solid var(--glass-border); background: var(--glass); color: var(--ink);
+    height: 22px; padding: 0 10px; border-radius: 999px; font-size: 9.5px; font-weight: 700;
+    cursor: pointer; font-family: inherit;
+    -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  }
+
+  /* ---------- PAGE EDITOR ---------- */
+  .editor {
+    position: absolute; inset: 0; z-index: 6;
+    display: none; flex-direction: column; gap: 10px; padding: 14px 18px 16px;
+    background: var(--editor-bg);
+    -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%);
+    color: var(--ink);
+  }
+  .editor.show { display: flex; }
+  .editor-head { display: flex; align-items: baseline; gap: 10px; }
+  .editor-title { font-size: 16px; font-weight: 800; }
+  .editor-sub { font-size: 10.5px; color: var(--ink-muted); }
+  .editor-rows { display: flex; flex-direction: column; gap: 8px; }
+  .editor-row { display: flex; align-items: center; gap: 8px; }
+  .editor-num { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; background: var(--glass); border: 1px solid var(--glass-border); }
+  .editor-name { width: 120px; height: 32px; border-radius: 10px; border: 1px solid var(--glass-border); background: var(--glass); color: var(--ink); padding: 0 10px; font-size: 12px; outline: none; font-family: inherit; }
+  .editor-type { flex: 1; height: 32px; border-radius: 10px; border: 1px solid var(--glass-border); background: var(--glass); color: var(--ink); padding: 0 8px; font-size: 12px; outline: none; font-family: inherit; }
+  .editor-name:focus, .editor-type:focus { border-color: rgba(125,180,255,.85); }
+  .editor-type option { color: #0b1220; background: #fff; }
+  .editor-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: auto; }
+  .editor-btn { height: 30px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--glass-border); background: var(--glass); color: var(--ink); font-size: 11.5px; font-weight: 700; cursor: pointer; font-family: inherit; }
+  .editor-btn.primary { background: #0a84ff; border-color: #0a84ff; color: #fff; }
+
+  /* minimal / generic outline icon style */
+  .app-icon.minimal, .dock-icon.minimal, .recent-icon.minimal {
+    background: var(--icon-bg);
+    box-shadow: inset 0 0 0 1px var(--ring);
+  }
+  .app-icon.minimal::after, .dock-icon.minimal::after { display: none; }
+  .app-icon.minimal svg, .dock-icon.minimal svg, .recent-icon.minimal svg { color: var(--ink); }
+  .app-icon svg { width: 28px; height: 28px; display: block; }
+  .dock-icon svg { width: 24px; height: 24px; display: block; }
+  .recent-icon svg { width: 18px; height: 18px; display: block; }
+  .fake-icon.minimal, .np-icon.minimal {
+    background: rgba(255,255,255,.10);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.45);
+    color: #fff;
+  }
+  .fake-icon svg { width: 44px; height: 44px; display: block; }
+  .np-icon svg { width: 26px; height: 26px; display: block; }
+
+  /* ---------- wallpaper presets / settings modes ---------- */
+  .thor[data-wallpaper="sunset"] .wallpaper svg { filter: hue-rotate(-35deg) saturate(1.2); }
+  .thor[data-wallpaper="mint"] .wallpaper svg { filter: hue-rotate(85deg) saturate(.95); }
+  .thor[data-wallpaper="mono"] .wallpaper svg { filter: grayscale(1) contrast(1.05); }
+  .wallpaper svg { animation: wallpaperPan 32s ease-in-out infinite alternate; }
+  @keyframes wallpaperPan {
+    from { transform: scale(1.02) translate3d(0, 0, 0); }
+    to { transform: scale(1.08) translate3d(-2%, 1%, 0); }
+  }
+  .thor.no-labels .app-name,
+  .thor.no-labels .tile-app-name,
+  .thor.no-labels .pick-name,
+  .thor.no-labels .recent-name { display: none; }
+  .thor.hide-dock .dock { display: none; }
+  .thor.reduce-blur * { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .thor.reduce-motion *, .thor.reduce-motion *::before, .thor.reduce-motion *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  /* ---------- dock folders ---------- */
+  .dock-icon.folder-icon {
+    background: var(--icon-bg);
+    box-shadow: inset 0 0 0 1px var(--ring);
+    display: flex; align-items: center; justify-content: center;
+    padding: 4px; text-align: center;
+    font-size: 9.5px; font-weight: 700; line-height: 1.1;
+    color: var(--ink); overflow: hidden; word-break: break-word;
+  }
+  .dock-icon.folder-icon::after { display: none; }
+  .mini-icon { width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; line-height: 1; overflow: hidden; }
+  .mini-icon.minimal { background: transparent; box-shadow: none; }
+  .mini-icon.minimal svg { width: 11px; height: 11px; display: block; color: var(--ink); }
+  .folder-empty { grid-column: 1 / -1; display: grid; place-items: center; }
+  .folder-empty svg { width: 22px; height: 22px; color: var(--ink); }
+  .dock-icon.add-icon {
+    background: var(--icon-bg); box-shadow: inset 0 0 0 1px var(--ring);
+    color: var(--ink); font-size: 24px; font-weight: 400;
+  }
+  .dock-icon.add-icon::after { display: none; }
+
+  /* ---------- folder overlay ---------- */
+  .folder-overlay {
+    position: absolute; inset: 0; z-index: 6; display: none;
+    align-items: center; justify-content: center; padding: 20px;
+    background: rgba(6,9,15,.45);
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  }
+  .folder-overlay.show { display: flex; }
+  .folder-card {
+    width: min(78%, 560px); max-height: 84%; display: flex; flex-direction: column; gap: 10px;
+    padding: 16px 18px; border-radius: 28px;
+    background: var(--glass); border: 1px solid var(--glass-border);
+    -webkit-backdrop-filter: blur(26px) saturate(170%); backdrop-filter: blur(26px) saturate(170%);
+    box-shadow: var(--glass-shadow); color: var(--ink);
+  }
+  .folder-top { display: flex; align-items: center; justify-content: space-between; }
+  .folder-title { font-size: 16px; font-weight: 800; }
+  .folder-close { border: 0; background: transparent; color: var(--accent); font-size: 12px; font-weight: 700; cursor: pointer; font-family: inherit; }
+  .folder-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; overflow-y: auto; padding: 2px; }
+  .folder-grid .app-icon { width: 50px; height: 50px; font-size: 24px; }
+  .folder-grid .app-icon svg { width: 26px; height: 26px; }
+  .folder-grid .app-name { font-size: 10px; }
+  .folder-note { grid-column: 1 / -1; text-align: center; font-size: 12px; color: var(--ink-muted); padding: 20px; }
+
+  /* ---------- folder editor ---------- */
+  .folder-name { height: 32px; border-radius: 10px; border: 1px solid var(--glass-border); background: var(--glass); color: var(--ink); padding: 0 10px; font-size: 12px; outline: none; font-family: inherit; }
+  .folder-name:focus { border-color: rgba(125,180,255,.85); }
+  .folder-pick { flex: 1; min-height: 0; overflow-y: auto; padding: 4px; display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; align-content: start; }
+  .pick { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 2px; border-radius: 14px; border: 1px solid transparent; background: transparent; color: var(--ink); cursor: pointer; font-family: inherit; }
+  .pick.sel { border-color: var(--accent); background: rgba(255,255,255,.10); }
+  .pick .recent-icon { width: 36px; height: 36px; font-size: 18px; }
+  .pick .recent-icon svg { width: 20px; height: 20px; }
+  .pick-name { font-size: 9px; max-width: 66px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
+
+  /* ---------- settings panel ---------- */
+  .settings {
+    position: absolute; inset: 0; z-index: 6; display: none; flex-direction: column; gap: 10px;
+    padding: 14px 18px 16px; background: var(--editor-bg);
+    -webkit-backdrop-filter: blur(24px) saturate(160%); backdrop-filter: blur(24px) saturate(160%);
+    color: var(--ink);
+  }
+  .settings.show { display: flex; }
+  .settings-head { display: flex; align-items: center; justify-content: space-between; }
+  .settings-body { display: grid; grid-template-columns: 1.15fr .85fr; gap: 10px; min-height: 0; overflow-y: auto; }
+  .set-col { display: flex; flex-direction: column; gap: 10px; }
+  .set-card { background: var(--glass); border: 1px solid var(--glass-border); border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+  .set-title { font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-muted); }
+  .set-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .set-label { font-size: 12px; font-weight: 600; }
+  .set-seg { display: flex; gap: 2px; padding: 2px; border-radius: 9px; background: rgba(128,128,128,.18); }
+  .set-seg button { border: 0; background: transparent; color: var(--ink-muted); height: 24px; padding: 0 10px; border-radius: 7px; font-size: 10.5px; font-weight: 700; cursor: pointer; font-family: inherit; }
+  .set-seg button.active { background: rgba(255,255,255,.9); color: #0b1220; }
+  .swatches { display: flex; gap: 8px; }
+  .swatch { width: 24px; height: 24px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0; }
+  .swatch.aurora { background: linear-gradient(135deg,#2f7bff,#7c5cff 50%,#ff5ec4); }
+  .swatch.sunset { background: linear-gradient(135deg,#ff9d5c,#ff5ea8 50%,#9b6bff); }
+  .swatch.mint { background: linear-gradient(135deg,#22d3ee,#34d399 50%,#a3e635); }
+  .swatch.mono { background: linear-gradient(135deg,#9aa4b2,#4b5563 60%,#1f2937); }
+  .swatch.active { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(125,180,255,.4); }
+  .set-toggle { height: 26px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--glass-border); background: var(--glass); color: var(--ink); font-size: 10.5px; font-weight: 700; cursor: pointer; font-family: inherit; min-width: 48px; }
+  .set-toggle[aria-pressed="true"] { background: #0a84ff; border-color: #0a84ff; color: #fff; }
+  .set-mini { height: 26px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--glass-border); background: var(--glass); color: var(--ink); font-size: 10.5px; font-weight: 700; cursor: pointer; font-family: inherit; }
+  .set-mini.danger { color: #ff6b6b; border-color: rgba(255,107,107,.5); }
+
+  /* ---------- panel actions ---------- */
+  .panel-actions { display: flex; gap: 6px; }
+
+  /* ---------- long-press / selection ---------- */
+  .dock, .app, .dock-item, .tile-app, .tile-row, .recent-item { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
+  /* ---------- custom icons + custom wallpaper ---------- */
+  .wallpaper.custom { background-size: cover; background-position: center; background-repeat: no-repeat; }
+  .wallpaper.custom svg { display: none; }
+  .icon-img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: inherit; }
+  .app-icon.custom-icon, .dock-icon.custom-icon, .recent-icon.custom-icon {
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--ring);
+    overflow: hidden;
+  }
+  .app-icon.custom-icon::after, .dock-icon.custom-icon::after { display: none; }
+  .fake-icon.custom-icon, .np-icon.custom-icon {
+    background: rgba(255,255,255,.10);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.45);
+    overflow: hidden;
+  }
+
+  /* ---------- per-app icon editor ---------- */
+  .app-editor {
+    position: absolute; inset: 0; z-index: 6; display: none;
+    align-items: center; justify-content: center; padding: 24px;
+    background: rgba(6,9,15,.45);
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  }
+  .app-editor.show { display: flex; }
+  .app-editor-card {
+    width: min(76%, 560px); display: flex; flex-direction: column; gap: 12px;
+    padding: 16px 18px; border-radius: 24px;
+    background: var(--glass); border: 1px solid var(--glass-border);
+    -webkit-backdrop-filter: blur(26px) saturate(170%); backdrop-filter: blur(26px) saturate(170%);
+    box-shadow: var(--glass-shadow); color: var(--ink);
+  }
+  .app-editor-top { display: flex; align-items: center; justify-content: space-between; }
+  .app-editor-body { display: flex; align-items: center; gap: 16px; }
+  .app-editor-preview { width: 64px; height: 64px; flex: none; display: block; }
+  .app-editor-preview .app-icon { width: 64px; height: 64px; font-size: 30px; }
+  .app-editor-preview .app-icon svg { width: 34px; height: 34px; }
+  .app-editor-controls { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+
+  /* ---------- gaming widgets ---------- */
+  .tile.continue { grid-row: 1 / span 2; grid-column: 1; justify-content: space-between; color: #fff; border-color: rgba(255,255,255,.25); cursor: pointer; }
+  .cont-head { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; opacity: .88; }
+  .cont-main { display: flex; align-items: center; gap: 14px; }
+  .tile.continue .fake-icon { width: 68px; height: 68px; font-size: 32px; flex: none; }
+  .tile.continue .fake-icon svg { width: 36px; height: 36px; }
+  .cont-info { min-width: 0; }
+  .cont-name { font-size: 22px; font-weight: 800; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cont-sub { font-size: 11px; opacity: .85; margin-top: 4px; }
+  .cont-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .cont-stat { font-size: 11px; opacity: .85; }
+  .cont-resume { height: 32px; padding: 0 16px; border-radius: 999px; border: 0; background: rgba(255,255,255,.92); color: #0b1220; font-size: 12px; font-weight: 800; cursor: pointer; font-family: inherit; }
+  .tile.playtime { grid-column: 2; grid-row: 1; }
+  .playtime-total { font-size: 26px; font-weight: 800; margin-top: 4px; line-height: 1.05; }
+  .playtime-sub { font-size: 10px; color: var(--ink-muted); margin-top: 2px; }
+  .bars { display: flex; align-items: flex-end; gap: 5px; height: 36px; margin-top: auto; }
+  .bars span { flex: 1; border-radius: 4px 4px 3px 3px; background: linear-gradient(180deg, #5ac8fa, #0a84ff); min-height: 6px; }
+  .bar-labels { display: flex; gap: 5px; margin-top: 4px; }
+  .bar-labels span { flex: 1; text-align: center; font-size: 8px; color: var(--ink-muted); }
+  .tile.battery { grid-column: 2; grid-row: 2; }
+  .batt-row { display: flex; align-items: center; justify-content: space-between; margin-top: 2px; }
+  .batt-pct { font-size: 26px; font-weight: 800; line-height: 1.1; }
+  .batt-icon { width: 44px; height: 20px; border-radius: 6px; border: 1.5px solid var(--ink-muted); padding: 2px; position: relative; flex: none; }
+  .batt-icon::before { content: ""; position: absolute; right: -5px; top: 50%; width: 3px; height: 8px; transform: translateY(-50%); background: var(--ink-muted); border-radius: 0 2px 2px 0; }
+  .batt-icon i { display: block; height: 100%; background: #34d399; border-radius: 3px; }
+  .batt-bar { margin-top: 8px; height: 6px; border-radius: 999px; background: rgba(128,128,128,.25); overflow: hidden; }
+  .batt-bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #34d399, #22d3ee); }
+  .batt-sub { font-size: 10px; color: var(--ink-muted); margin-top: 6px; }
+
+  .home-indicator {
+    position: absolute; left: 50%; bottom: 5px; width: 110px; height: 4px; margin-left: -55px;
+    border-radius: 999px; background: var(--ink); opacity: .55; z-index: 8; pointer-events: none;
+  }
+
+  .appview {
+    position: absolute; inset: 0; z-index: 5;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    text-align: center; color: #fff; padding: 20px;
+    opacity: 0; transform: scale(.97); pointer-events: none;
+    transition: opacity .22s ease, transform .22s ease;
+  }
+  .appview.open { opacity: 1; transform: scale(1); pointer-events: auto; }
+  .fake-icon {
+    width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center;
+    font-size: 42px; background: rgba(255,255,255,.16);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.3);
+  }
+  .fake-name { font-size: 20px; font-weight: 800; margin-top: 10px; }
+  .fake-hint { font-size: 11px; opacity: .85; margin-top: 2px; max-width: 260px; line-height: 1.4; }
+
+  .toast {
+    position: absolute; left: 50%; bottom: 78px; transform: translate(-50%, 8px);
+    background: rgba(20, 24, 34, .72); color: #fff;
+    -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+    border: 1px solid rgba(255,255,255,.18);
+    padding: 8px 13px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+    opacity: 0; pointer-events: none; z-index: 8;
+    transition: opacity .18s, transform .18s; white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  .thor.playing .ios-status { color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.45); }
+  .thor.playing .home-indicator { background: #fff; opacity: .85; }
+
+  /* ---------- BOTTOM SCREEN (Today panel) ---------- */
+  .panel { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; }
+  .panel.hide { display: none !important; }
+  .panel-search { position: relative; }
+  .panel-search svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--ink-muted); }
+  .panel-search input {
+    width: 100%; height: 34px; border-radius: 12px;
+    background: var(--glass); border: 1px solid var(--glass-border);
+    color: var(--ink); padding: 0 10px 0 32px; font-size: 12px; outline: none; font-family: inherit;
+    -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%);
+  }
+  .panel-search input::placeholder { color: var(--ink-muted); }
+  .panel-search input:focus { border-color: rgba(125,180,255,.8); }
+
+  .segmented {
+    display: flex; gap: 2px; padding: 2px; border-radius: 10px;
+    background: var(--glass); border: 1px solid var(--glass-border);
+    -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+  }
+  .seg {
+    flex: 1; height: 24px; border: 0; background: transparent; border-radius: 8px;
+    font-size: 11px; font-weight: 600; color: var(--ink-muted); cursor: pointer; font-family: inherit;
+  }
+  .seg.active { background: rgba(255,255,255,.86); color: #0b1220; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+
+  .widgets { display: flex; gap: 8px; }
+  .widget {
+    flex: 1; height: 86px; border-radius: 20px; padding: 10px 12px; overflow: hidden;
+    background: var(--glass); border: 1px solid var(--glass-border);
+    -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%);
+    box-shadow: var(--glass-shadow); color: var(--ink);
+  }
+  .widget.weather {
+    background: linear-gradient(160deg, rgba(56,132,255,.88), rgba(120,90,255,.82));
+    border-color: rgba(255,255,255,.3); color: #fff;
+  }
+  .w-top { display: flex; align-items: center; justify-content: space-between; font-size: 10px; font-weight: 600; opacity: .85; }
+  .w-big { font-size: 26px; font-weight: 800; margin-top: 1px; line-height: 1.1; }
+  .w-sub { font-size: 9.5px; opacity: .85; margin-top: 1px; }
+  .widget.quick { display: flex; flex-direction: column; justify-content: space-between; }
+  .recent { display: flex; gap: 8px; margin-top: 6px; }
+  .recent-item { display: flex; flex-direction: column; align-items: center; gap: 3px; border: 0; background: transparent; padding: 0; cursor: pointer; color: var(--ink); font-family: inherit; }
+  .recent-icon {
+    width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-size: 17px;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.3), 0 3px 8px rgba(0,0,0,.2);
+  }
+  .recent-name { font-size: 9px; color: var(--ink-muted); max-width: 56px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .panel-foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; font-size: 9.5px; color: var(--ink-muted); }
+
+  .nowplaying {
+    position: absolute; inset: 0; z-index: 2; display: none; flex-direction: column; align-items: center; justify-content: center;
+    gap: 6px; text-align: center; color: #fff; padding: 12px;
+  }
+  .nowplaying.show { display: flex; }
+  .np-icon { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-size: 26px; background: rgba(255,255,255,.16); box-shadow: inset 0 1px 0 rgba(255,255,255,.3); }
+  .np-title { font-size: 13px; font-weight: 800; }
+  .np-sub { font-size: 10px; opacity: .85; }
+  .np-home {
+    margin-top: 6px; height: 30px; padding: 0 18px; border-radius: 999px;
+    border: 1px solid rgba(255,255,255,.4); background: rgba(255,255,255,.16);
+    color: #fff; font-size: 11px; font-weight: 700; cursor: pointer; font-family: inherit;
+    -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  }
+</style>
+</head>
+<body>
+
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <linearGradient id="bgD" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#060a18"/><stop offset=".55" stop-color="#0b1330"/><stop offset="1" stop-color="#05070e"/>
+      </linearGradient>
+      <linearGradient id="g1D" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#2f7bff"/><stop offset=".5" stop-color="#7c5cff"/><stop offset="1" stop-color="#ff5ec4"/>
+      </linearGradient>
+      <linearGradient id="g2D" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#22d3ee"/><stop offset=".55" stop-color="#4f6bff"/><stop offset="1" stop-color="#a855f7"/>
+      </linearGradient>
+      <linearGradient id="g3D" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#ff9d5c"/><stop offset=".5" stop-color="#ff5ea8"/><stop offset="1" stop-color="#9b6bff"/>
+      </linearGradient>
+      <linearGradient id="bgL" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#eef3ff"/><stop offset=".55" stop-color="#f7f0ff"/><stop offset="1" stop-color="#e9f6ff"/>
+      </linearGradient>
+      <linearGradient id="g1L" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#a9c6ff"/><stop offset=".5" stop-color="#cdb9ff"/><stop offset="1" stop-color="#ffc4e6"/>
+      </linearGradient>
+      <linearGradient id="g2L" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#b6f3ff"/><stop offset=".55" stop-color="#b9c8ff"/><stop offset="1" stop-color="#e2c4ff"/>
+      </linearGradient>
+      <linearGradient id="g3L" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#ffd2b0"/><stop offset=".5" stop-color="#ffc4d8"/><stop offset="1" stop-color="#d6c6ff"/>
+      </linearGradient>
+      <filter id="blurBigD" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="42"/></filter>
+      <filter id="blurMidD" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14"/></filter>
+      <filter id="blurBigL" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="42"/></filter>
+      <filter id="blurMidL" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="14"/></filter>
+
+      <g id="wallDark">
+        <rect width="1200" height="675" fill="url(#bgD)"/>
+        <ellipse cx="240" cy="110" rx="430" ry="300" fill="#1e5bff" opacity=".35" filter="url(#blurBigD)"/>
+        <ellipse cx="1000" cy="590" rx="470" ry="330" fill="#a21caf" opacity=".30" filter="url(#blurBigD)"/>
+        <ellipse cx="620" cy="380" rx="420" ry="240" fill="#0ea5e9" opacity=".18" filter="url(#blurBigD)"/>
+        <path d="M -120 440 C 160 300 360 480 620 330 C 820 215 1020 260 1320 80 L 1320 260 C 1020 440 820 395 620 510 C 360 660 160 480 -120 620 Z" fill="url(#g1D)" opacity=".80" filter="url(#blurMidD)"/>
+        <path d="M -120 250 C 160 140 380 270 640 150 C 860 55 1040 110 1320 10 L 1320 110 C 1040 210 860 155 640 250 C 380 370 160 240 -120 350 Z" fill="url(#g2D)" opacity=".60" filter="url(#blurMidD)"/>
+        <path d="M -120 575 C 210 480 450 655 740 550 C 960 470 1120 510 1320 430 L 1320 560 C 1120 640 960 600 740 680 C 450 785 210 610 -120 705 Z" fill="url(#g3D)" opacity=".55" filter="url(#blurMidD)"/>
+        <path d="M -120 395 C 200 290 430 430 700 300 C 900 205 1080 250 1320 130" fill="none" stroke="url(#g1D)" stroke-width="3" opacity=".35" filter="url(#blurMidD)"/>
+      </g>
+
+      <g id="wallLight">
+        <rect width="1200" height="675" fill="url(#bgL)"/>
+        <ellipse cx="240" cy="110" rx="430" ry="300" fill="#ffb3d9" opacity=".45" filter="url(#blurBigL)"/>
+        <ellipse cx="1000" cy="590" rx="470" ry="330" fill="#b9a6ff" opacity=".40" filter="url(#blurBigL)"/>
+        <ellipse cx="620" cy="380" rx="420" ry="240" fill="#a5f3ff" opacity=".35" filter="url(#blurBigL)"/>
+        <path d="M -120 440 C 160 300 360 480 620 330 C 820 215 1020 260 1320 80 L 1320 260 C 1020 440 820 395 620 510 C 360 660 160 480 -120 620 Z" fill="url(#g1L)" opacity=".75" filter="url(#blurMidL)"/>
+        <path d="M -120 250 C 160 140 380 270 640 150 C 860 55 1040 110 1320 10 L 1320 110 C 1040 210 860 155 640 250 C 380 370 160 240 -120 350 Z" fill="url(#g2L)" opacity=".65" filter="url(#blurMidL)"/>
+        <path d="M -120 575 C 210 480 450 655 740 550 C 960 470 1120 510 1320 430 L 1320 560 C 1120 640 960 600 740 680 C 450 785 210 610 -120 705 Z" fill="url(#g3L)" opacity=".55" filter="url(#blurMidL)"/>
+        <path d="M -120 395 C 200 290 430 430 700 300 C 900 205 1080 250 1320 130" fill="none" stroke="url(#g1L)" stroke-width="3" opacity=".35" filter="url(#blurMidL)"/>
+      </g>
+    </defs>
+  </svg>
+
+  <div class="page">
+    <div class="page-top">
+      <span class="page-title">Hive Launcher — iOS-style Thor mockup</span>
+      <div class="page-actions">
+        <button id="iconStyleToggle" type="button">Icons: Minimal</button>
+        <button id="themeToggle" type="button">Switch to light UI</button>
+      </div>
+    </div>
+
+    <div class="stage" id="stage">
+      <div class="thor" id="thor" data-theme="dark">
+        <!-- TOP LID: 6" main display, iOS home screen -->
+        <div class="lid">
+          <div class="top-bezel">
+            <div class="screen top-screen">
+              <div class="wallpaper" aria-hidden="true">
+                <svg class="wall-dark" viewBox="0 0 1200 675" preserveAspectRatio="xMidYMid slice"><use href="#wallDark"/></svg>
+                <svg class="wall-light" viewBox="0 0 1200 675" preserveAspectRatio="xMidYMid slice"><use href="#wallLight"/></svg>
+              </div>
+
+              <div class="ios-status">
+                <span id="clock">9:41</span>
+                <span class="ios-status-icons">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                    <path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8.5 16a6 6 0 0 1 7 0"/>
+                    <circle cx="12" cy="19" r="1" fill="currentColor" stroke="none"/>
+                  </svg>
+                  <svg width="23" height="15" viewBox="0 0 28 16" fill="none" stroke="currentColor" stroke-width="1.6">
+                    <rect x="1" y="1" width="22" height="14" rx="3"/>
+                    <rect x="3" y="3" width="15" height="10" rx="1.5" fill="currentColor" stroke="none"/>
+                    <rect x="24" y="5" width="2.5" height="6" rx="1" fill="currentColor" stroke="none"/>
+                  </svg>
+                </span>
+              </div>
+
+              <div class="ios-home">
+                <div class="ios-widgets" id="topWidgets"></div>
+                <div class="ios-grid" id="topGrid"></div>
+                <div class="top-empty" id="topEmpty">No apps found</div>
+              </div>
+
+              <div class="dock glass" id="dock" aria-label="Dock"></div>
+
+              <div class="home-indicator" aria-hidden="true"></div>
+              <div class="appview" id="topAppView" aria-hidden="true"></div>
+              <div class="toast" id="toast" role="status" aria-live="polite"></div>
+              <div class="editor" id="pageEditor" aria-hidden="true">
+                <div class="editor-head">
+                  <span class="editor-title">Customize pages</span>
+                  <span class="editor-sub">3 home pages on the bottom screen</span>
+                </div>
+                <div class="editor-rows" id="editorRows"></div>
+                <div class="editor-actions">
+                  <button class="editor-btn" id="editorCancel" type="button">Cancel</button>
+                  <button class="editor-btn primary" id="editorSave" type="button">Save</button>
+                </div>
+              </div>
+
+              <div class="folder-overlay" id="folderOverlay" aria-hidden="true">
+                <div class="folder-card">
+                  <div class="folder-top">
+                    <span class="folder-title" id="folderTitle">Folder</span>
+                    <button class="folder-close" id="folderClose" type="button">Done</button>
+                  </div>
+                  <div class="folder-grid" id="folderGrid"></div>
+                </div>
+              </div>
+
+              <div class="editor" id="folderEditor" aria-hidden="true">
+                <div class="editor-head">
+                  <span class="editor-title">New dock folder</span>
+                  <span class="editor-sub">Pick apps to put inside</span>
+                </div>
+                <input class="folder-name" id="folderName" type="text" maxlength="14" placeholder="Folder name" />
+                <div class="folder-pick" id="folderPick"></div>
+                <div class="editor-actions">
+                  <button class="editor-btn" id="folderCancel" type="button">Cancel</button>
+                  <button class="editor-btn primary" id="folderCreate" type="button">Add to dock</button>
+                </div>
+              </div>
+
+              <div class="settings" id="settingsPanel" aria-hidden="true">
+                <div class="settings-head">
+                  <div>
+                    <span class="editor-title">Settings</span>
+                    <span class="editor-sub"> &nbsp; Make it yours</span>
+                  </div>
+                  <button class="editor-btn" id="settingsClose" type="button">Done</button>
+                </div>
+                <div class="settings-body">
+                  <div class="set-card">
+                    <div class="set-title">Appearance</div>
+                    <div class="set-row">
+                      <span class="set-label">Theme</span>
+                      <div class="set-seg" id="setTheme">
+                        <button type="button" data-mode="dark">Dark</button>
+                        <button type="button" data-mode="light">Light</button>
+                      </div>
+                    </div>
+                    <div class="set-row">
+                      <span class="set-label">Wallpaper</span>
+                      <div class="swatches" id="setWallpaper">
+                        <button type="button" class="swatch aurora" data-wall="aurora" aria-label="Aurora"></button>
+                        <button type="button" class="swatch sunset" data-wall="sunset" aria-label="Sunset"></button>
+                        <button type="button" class="swatch mint" data-wall="mint" aria-label="Mint"></button>
+                        <button type="button" class="swatch mono" data-wall="mono" aria-label="Graphite"></button>
+                      </div>
+                    </div>
+                    <div class="set-row">
+                      <span class="set-label">Custom image</span>
+                      <span class="panel-actions">
+                        <button class="set-mini" id="wallUploadBtn" type="button">Upload</button>
+                        <button class="set-mini" id="wallClearBtn" type="button">Clear</button>
+                      </span>
+                    </div>
+                    <input type="file" id="wallFile" accept="image/*" hidden />
+                    <div class="set-row">
+                      <span class="set-label">Icon style</span>
+                      <div class="set-seg" id="setIconStyle">
+                        <button type="button" data-icon="minimal">Minimal</button>
+                        <button type="button" data-icon="generic">Generic</button>
+                        <button type="button" data-icon="color">Color</button>
+                      </div>
+                    </div>
+                    <div class="set-row">
+                      <span class="set-label">App labels</span>
+                      <button class="set-toggle" id="setLabels" type="button" aria-pressed="true">On</button>
+                    </div>
+                  </div>
+                  <div class="set-col">
+                    <div class="set-card">
+                      <div class="set-title">Dock</div>
+                      <div class="set-row">
+                        <span class="set-label">Show dock</span>
+                        <button class="set-toggle" id="setDock" type="button" aria-pressed="true">On</button>
+                      </div>
+                    </div>
+                    <div class="set-card">
+                      <div class="set-title">Performance</div>
+                      <div class="set-row">
+                        <span class="set-label">Glass blur</span>
+                        <button class="set-toggle" id="setBlur" type="button" aria-pressed="true">On</button>
+                      </div>
+                      <div class="set-row">
+                        <span class="set-label">Reduce motion</span>
+                        <button class="set-toggle" id="setMotion" type="button" aria-pressed="false">Off</button>
+                      </div>
+                    </div>
+                    <div class="set-card">
+                      <div class="set-row">
+                        <span class="set-label">Reset customizations</span>
+                        <button class="set-mini danger" id="setReset" type="button">Reset</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="app-editor" id="appEditor" aria-hidden="true">
+                <div class="app-editor-card">
+                  <div class="app-editor-top">
+                    <div>
+                      <span class="editor-title" id="appEditorTitle">Customize app</span>
+                      <span class="editor-sub"> &nbsp; Icon changes for this app only</span>
+                    </div>
+                    <button class="editor-btn" id="appEditorClose" type="button">Done</button>
+                  </div>
+                  <div class="app-editor-body">
+                    <span class="app-editor-preview" id="appEditorPreview"></span>
+                    <div class="app-editor-controls">
+                      <div class="set-row">
+                        <span class="set-label">Icon style</span>
+                        <div class="set-seg" id="appStyleSeg">
+                          <button type="button" data-appstyle="default">Default</button>
+                          <button type="button" data-appstyle="minimal">Minimal</button>
+                          <button type="button" data-appstyle="generic">Generic</button>
+                          <button type="button" data-appstyle="color">Color</button>
+                        </div>
+                      </div>
+                      <div class="set-row">
+                        <span class="set-label">Custom icon</span>
+                        <span class="panel-actions">
+                          <button class="set-mini" id="appIconUpload" type="button">Upload</button>
+                          <button class="set-mini" id="appIconClear" type="button">Remove</button>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <input type="file" id="appIconFile" accept="image/*" hidden />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- HINGE -->
+        <div class="hinge"></div>
+
+        <!-- BASE: 3.92" touchscreen + controls -->
+        <div class="base">
+          <div class="triggers left"><span>L2</span><span>L1</span></div>
+          <div class="triggers right"><span>R2</span><span>R1</span></div>
+
+          <div class="base-grid">
+            <div class="ctrl-left">
+              <div class="stick"><span class="stick-ring"></span><span class="stick-cap"></span></div>
+              <div class="dpad" aria-hidden="true">
+                <span class="dpad-arm up"></span><span class="dpad-arm down"></span>
+                <span class="dpad-arm left"></span><span class="dpad-arm right"></span>
+                <span class="dpad-center"></span>
+              </div>
+            </div>
+
+            <div class="bottom-bezel">
+              <div class="screen bottom-screen">
+                <div class="wallpaper" aria-hidden="true">
+                  <svg class="wall-dark" viewBox="0 0 1200 675" preserveAspectRatio="xMidYMid slice"><use href="#wallDark"/></svg>
+                  <svg class="wall-light" viewBox="0 0 1200 675" preserveAspectRatio="xMidYMid slice"><use href="#wallLight"/></svg>
+                </div>
+
+                <div class="panel" id="panel">
+                  <div class="panel-search">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                      <circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>
+                    </svg>
+                    <input id="search" type="text" placeholder="Search apps…" autocomplete="off" aria-label="Search apps" />
+                  </div>
+
+                  <div class="segmented" id="pageTabs" role="tablist" aria-label="Home pages"></div>
+
+                  <div class="widgets">
+                    <div class="widget weather">
+                      <div class="w-top"><span>Weather</span><span>☀️</span></div>
+                      <div class="w-big">72°</div>
+                      <div class="w-sub">Sunny · Cupertino</div>
+                    </div>
+                    <div class="widget quick">
+                      <div class="w-top"><span>Recent</span><span>›</span></div>
+                      <div class="recent" id="recent"></div>
+                    </div>
+                  </div>
+
+                  <div class="panel-foot">
+                    <span id="appCount">18 apps</span>
+                    <span class="panel-actions">
+                      <button class="panel-edit" id="customizeBtn" type="button">Edit pages</button>
+                    </span>
+                  </div>
+                </div>
+
+                <div class="nowplaying" id="nowPlaying">
+                  <span class="np-icon" id="npIcon">🎮</span>
+                  <span class="np-title" id="npTitle">App</span>
+                  <span class="np-sub">Running on the top screen</span>
+                  <button class="np-home" id="npHome" type="button">Home</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="ctrl-right">
+              <div class="face" aria-hidden="true">
+                <span class="face-btn y">Y</span><span class="face-btn x">X</span>
+                <span class="face-btn b">B</span><span class="face-btn a">A</span>
+              </div>
+              <div class="stick"><span class="stick-ring"></span><span class="stick-cap"></span></div>
+            </div>
+          </div>
+
+          <div class="base-strip">
+            <button class="strip-btn strip-home" id="homeBtn" type="button">HOME</button>
+            <button class="strip-btn" id="backBtn" type="button">BACK</button>
+          </div>
+
+          <span class="speaker l"></span>
+          <span class="speaker r"></span>
+        </div>
+      </div>
+    </div>
+
+    <p class="page-note">
+      iOS-style design prototype on the AYN Thor form factor: Apple-OS-style ribbon wallpaper, monochrome outline icons, and a
+      compact, centered glass dock. Use the Icons button above to switch between minimal, generic and color icons. Search reveals matching apps from any page. Use Edit pages on the bottom screen to rename the three pages and choose their content. The 3.92″ bottom touchscreen handles search,
+      the customizable page tabs (Home shows Continue Playing, Playtime and Battery widgets on the top screen; Games and Tools show their apps) and widgets. Long-press an empty area of the dock to create a folder; long-press any app icon to change its icon style or upload a custom icon. Tap the Settings app for theme, wallpaper, icon style, dock, performance and custom wallpaper. Scroll the dock with your trackpad, drag, or mouse wheel;
+      tap an app to launch it; HOME or the on-screen Home button returns. Physical controls are decorative.
+      The shipping app is the Kotlin + Compose build.
+    </p>
+  </div>
+
+<script>
+  const apps = [
+    { name: "RetroArch", emoji: "🕹️", c1: "#6d28d9", c2: "#4c1d95", cat: "games", glyph: "gamepad" },
+    { name: "Dolphin", emoji: "🐬", c1: "#0284c7", c2: "#0c4a6e", cat: "games", glyph: "screen" },
+    { name: "PPSSPP", emoji: "🎮", c1: "#dc2626", c2: "#7f1d1d", cat: "games", glyph: "handheld" },
+    { name: "Pixel Quest", emoji: "⚔️", c1: "#16a34a", c2: "#14532d", cat: "games", glyph: "sword" },
+    { name: "Sky Racer", emoji: "🏎️", c1: "#f59e0b", c2: "#92400e", cat: "games", glyph: "gauge" },
+    { name: "Neon Blocks", emoji: "🧱", c1: "#db2777", c2: "#831843", cat: "games", glyph: "blocks" },
+    { name: "Star Drift", emoji: "🚀", c1: "#4f46e5", c2: "#312e81", cat: "games", glyph: "rocket" },
+    { name: "Hollow Peak", emoji: "⛰️", c1: "#0891b2", c2: "#164e63", cat: "games", glyph: "mountain" },
+    { name: "Browser", emoji: "🌐", c1: "#2563eb", c2: "#1e3a8a", cat: "apps", glyph: "globe" },
+    { name: "Camera", emoji: "📷", c1: "#475569", c2: "#1e293b", cat: "apps", glyph: "camera" },
+    { name: "Photos", emoji: "🖼️", c1: "#e11d48", c2: "#831843", cat: "apps", glyph: "image" },
+    { name: "Music", emoji: "🎵", c1: "#7c3aed", c2: "#4c1d95", cat: "apps", glyph: "music" },
+    { name: "Files", emoji: "📁", c1: "#d97706", c2: "#78350f", cat: "tools", glyph: "folder" },
+    { name: "Settings", emoji: "⚙️", c1: "#64748b", c2: "#334155", cat: "tools", glyph: "gear" },
+    { name: "Clock", emoji: "⏰", c1: "#0ea5e9", c2: "#075985", cat: "tools", glyph: "clock" },
+    { name: "Calculator", emoji: "🧮", c1: "#059669", c2: "#064e3b", cat: "tools", glyph: "calculator" },
+    { name: "Notes", emoji: "📝", c1: "#ca8a04", c2: "#713f12", cat: "tools", glyph: "note" },
+    { name: "Store", emoji: "🛍️", c1: "#c026d3", c2: "#701a75", cat: "apps", glyph: "bag" }
+  ];
+
+  const svg = (inner) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">' + inner + '</svg>';
+
+  const glyphs = {
+    gamepad: svg('<path d="M7 8h10a4 4 0 0 1 3.9 4.9l-.7 3a2.4 2.4 0 0 1-4.2 1.1L14 15h-4l-2 2a2.4 2.4 0 0 1-4.2-1.1l-.7-3A4 4 0 0 1 7 8Z"/><path d="M8 11v2M7 12h2"/><path d="M15.5 11.5h.01M17.3 13h.01"/>'),
+    screen: svg('<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/>'),
+    handheld: svg('<rect x="6" y="3" width="12" height="18" rx="3"/><path d="M10 18h4"/>'),
+    sword: svg('<path d="M14 5l5 5-7.5 7.5-3.5 1 1-3.5L14 5Z"/><path d="M5 19l2.5-2.5"/>'),
+    gauge: svg('<path d="M4 17a8 8 0 1 1 16 0"/><path d="M12 17l4-5"/>'),
+    blocks: svg('<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/>'),
+    rocket: svg('<path d="M12 3c3 2.5 4 6 2.8 9.5L12 16l-2.8-3.5C8 9 9 5.5 12 3Z"/><path d="M9.2 13.5L7 18l3-1.2M14.8 13.5L17 18l-3-1.2"/><circle cx="12" cy="9" r="1.2"/>'),
+    mountain: svg('<path d="M3 19l6-9 4 6 2-3 6 6"/>'),
+    globe: svg('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>'),
+    camera: svg('<path d="M4 8h3l2-3h6l2 3h3v11H4V8Z"/><circle cx="12" cy="13" r="3.2"/>'),
+    image: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 16l-5-5-8 8"/>'),
+    music: svg('<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'),
+    folder: svg('<path d="M3 7a2 2 0 0 1 2-2h5l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/>'),
+    gear: svg('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>'),
+    clock: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+    calculator: svg('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8"/><path d="M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/>'),
+    note: svg('<path d="M4 20l4-1 11-11-3-3L5 16l-1 4Z"/><path d="M13.5 6.5l3 3"/>'),
+    bag: svg('<path d="M6 8h12l1 12H5L6 8Z"/><path d="M9 8a3 3 0 0 1 6 0"/>'),
+    circle: svg('<circle cx="12" cy="12" r="8"/>'),
+    square: svg('<rect x="5" y="5" width="14" height="14" rx="3"/>'),
+    triangle: svg('<path d="M12 4l8 14H4L12 4Z"/>'),
+    diamond: svg('<path d="M12 3l9 9-9 9-9-9 9-9Z"/>'),
+    hexagon: svg('<path d="M12 3l7.5 4.5v9L12 21l-7.5-4.5v-9L12 3Z"/>'),
+    plus: svg('<path d="M12 5v14M5 12h14"/>'),
+    ring: svg('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>'),
+    spark: svg('<path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2L12 3Z"/>'),
+    layers: svg('<path d="M12 4l8 4-8 4-8-4 8-4Z"/><path d="M4 12l8 4 8-4"/><path d="M4 16l8 4 8-4"/>'),
+    waves: svg('<path d="M4 9c2-2 4-2 6 0s4 2 6 0 4-2 4 0M4 15c2-2 4-2 6 0s4 2 6 0 4-2 4 0"/>')
+  };
+
+  const genericKeys = ["circle", "square", "triangle", "diamond", "hexagon", "plus", "ring", "spark", "layers", "waves"];
+  apps.forEach((a, i) => { a.shape = genericKeys[i % genericKeys.length]; });
+
+  const dockNames = ["RetroArch", "Browser", "Camera", "Photos", "Music", "Files", "Settings", "Clock", "Calculator", "Notes", "Store", "Dolphin"];
+  const dockApps = dockNames.map((n) => apps.find((a) => a.name === n)).filter(Boolean);
+
+  const DEFAULT_DOCK = [
+    { type: "app", name: "RetroArch" },
+    { type: "folder", name: "Games", apps: ["Pixel Quest", "Sky Racer", "Star Drift", "Neon Blocks"] },
+    { type: "app", name: "Dolphin" },
+    { type: "app", name: "PPSSPP" },
+    { type: "app", name: "Browser" },
+    { type: "app", name: "Camera" },
+    { type: "app", name: "Photos" },
+    { type: "app", name: "Music" },
+    { type: "app", name: "Files" },
+    { type: "app", name: "Settings" },
+    { type: "app", name: "Clock" },
+    { type: "app", name: "Calculator" },
+    { type: "app", name: "Notes" },
+    { type: "app", name: "Store" }
+  ];
+  let dockItems = cloneDock(DEFAULT_DOCK);
+
+  const thor = document.getElementById("thor");
+  const stage = document.getElementById("stage");
+  const topGrid = document.getElementById("topGrid");
+  const topEmpty = document.getElementById("topEmpty");
+  const topAppView = document.getElementById("topAppView");
+  const dockEl = document.getElementById("dock");
+  const topWidgets = document.getElementById("topWidgets");
+  const pageTabs = document.getElementById("pageTabs");
+  const customizeBtn = document.getElementById("customizeBtn");
+  const pageEditor = document.getElementById("pageEditor");
+  const editorRows = document.getElementById("editorRows");
+  const editorCancel = document.getElementById("editorCancel");
+  const editorSave = document.getElementById("editorSave");
+  const toast = document.getElementById("toast");
+  const searchInput = document.getElementById("search");
+  const panel = document.getElementById("panel");
+  const recentEl = document.getElementById("recent");
+  const appCountEl = document.getElementById("appCount");
+  const nowPlaying = document.getElementById("nowPlaying");
+  const npIcon = document.getElementById("npIcon");
+  const npTitle = document.getElementById("npTitle");
+  const npHome = document.getElementById("npHome");
+  const homeBtn = document.getElementById("homeBtn");
+  const backBtn = document.getElementById("backBtn");
+  const clockEl = document.getElementById("clock");
+  const themeToggle = document.getElementById("themeToggle");
+  const iconStyleToggle = document.getElementById("iconStyleToggle");
+  const settingsPanel = document.getElementById("settingsPanel");
+  const settingsClose = document.getElementById("settingsClose");
+  const labelsBtn = document.getElementById("setLabels");
+  const dockToggleBtn = document.getElementById("setDock");
+  const blurToggleBtn = document.getElementById("setBlur");
+  const motionToggleBtn = document.getElementById("setMotion");
+  const resetBtn = document.getElementById("setReset");
+  const folderEditor = document.getElementById("folderEditor");
+  const folderNameInput = document.getElementById("folderName");
+  const folderPick = document.getElementById("folderPick");
+  const folderCancel = document.getElementById("folderCancel");
+  const folderCreate = document.getElementById("folderCreate");
+  const folderOverlay = document.getElementById("folderOverlay");
+  const folderTitle = document.getElementById("folderTitle");
+  const folderGrid = document.getElementById("folderGrid");
+  const folderClose = document.getElementById("folderClose");
+  const appEditor = document.getElementById("appEditor");
+  const appEditorTitle = document.getElementById("appEditorTitle");
+  const appEditorClose = document.getElementById("appEditorClose");
+  const appEditorPreview = document.getElementById("appEditorPreview");
+  const appIconUpload = document.getElementById("appIconUpload");
+  const appIconClear = document.getElementById("appIconClear");
+  const appIconFile = document.getElementById("appIconFile");
+  const wallUploadBtn = document.getElementById("wallUploadBtn");
+  const wallClearBtn = document.getElementById("wallClearBtn");
+  const wallFile = document.getElementById("wallFile");
+
+  const state = {
+    query: "",
+    recent: apps.filter((a) => a.cat === "games").slice(0, 4)
+  };
+  let launchTimer = null;
+  let iconStyle = "minimal";
+  let currentApp = null;
+
+  let pages = [
+    { name: "Home", type: "widgets" },
+    { name: "Games", type: "games" },
+    { name: "Tools", type: "tools" }
+  ];
+  let activePage = 0;
+  const PAGE_TYPES = [
+    { value: "widgets", label: "Widgets" },
+    { value: "games", label: "Games & emulators" },
+    { value: "tools", label: "Tools" },
+    { value: "all", label: "All apps" }
+  ];
+
+  let settings = { labels: true, dock: true, blur: true, reduceMotion: false, wallpaper: "aurora" };
+  let openFolder = null;
+  let folderSelection = new Set();
+  let customIcons = {};
+  let perAppStyle = {};
+  let customWallpaper = null;
+  let editingApp = null;
+
+  const escapeHtml = (s) => s.replace(/[&<>"']/g, (c) => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+  ));
+
+  function effectiveStyle(app) {
+    return perAppStyle[app.name] || iconStyle;
+  }
+
+  function iconInner(app) {
+    const style = effectiveStyle(app);
+    if (style === "minimal") return glyphs[app.glyph] || glyphs.circle;
+    if (style === "generic") return glyphs[app.shape] || glyphs.circle;
+    return app.emoji;
+  }
+
+  function iconMarkup(app, cls) {
+    const custom = customIcons[app.name];
+    if (custom) {
+      return `<span class="${cls} custom-icon"><img class="icon-img" src="${custom}" alt="" /></span>`;
+    }
+    if (effectiveStyle(app) === "color") {
+      return `<span class="${cls}" style="background:linear-gradient(135deg,${app.c1},${app.c2})">${app.emoji}</span>`;
+    }
+    return `<span class="${cls} minimal">${iconInner(app)}</span>`;
+  }
+
+  function bindAppButton(el, app, onShort) {
+    let timer = null;
+    let longFired = false;
+    el.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      longFired = false;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        longFired = true;
+        openAppEditor(app);
+        setTimeout(() => { longFired = false; }, 600);
+      }, 550);
+    });
+    const cancel = () => { clearTimeout(timer); timer = null; };
+    el.addEventListener("pointerup", cancel);
+    el.addEventListener("pointerleave", cancel);
+    el.addEventListener("pointercancel", cancel);
+    el.addEventListener("contextmenu", (e) => e.preventDefault());
+    el.addEventListener("click", (e) => {
+      if (longFired) {
+        longFired = false;
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      if (onShort) onShort(); else launch(app);
+    });
+  }
+
+  function matches(a) {
+    const q = state.query.trim().toLowerCase();
+    return !q || a.name.toLowerCase().includes(q);
+  }
+
+  function pageApps(p) {
+    if (p.type === "games") return apps.filter((a) => a.cat === "games");
+    if (p.type === "tools") return apps.filter((a) => a.cat === "tools");
+    if (p.type === "all") return apps;
+    return [];
+  }
+
+  function renderTop() {
+    const page = pages[activePage] || pages[0];
+    const searching = state.query.trim() !== "";
+    let list = [];
+    let showWidgets = false;
+    if (searching) {
+      list = apps.filter(matches);
+    } else if (page.type === "widgets") {
+      showWidgets = true;
+    } else {
+      list = pageApps(page);
+    }
+
+    topWidgets.classList.toggle("show", showWidgets);
+    const showEmpty = !showWidgets && list.length === 0;
+    topEmpty.classList.toggle("show", showEmpty);
+    topGrid.style.display = !showWidgets && list.length > 0 ? "grid" : "none";
+
+    topGrid.innerHTML = "";
+    for (const a of list) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "app";
+      btn.innerHTML = iconMarkup(a, "app-icon") + `<span class="app-name">${escapeHtml(a.name)}</span>`;
+      bindAppButton(btn, a);
+      topGrid.appendChild(btn);
+    }
+
+    if (showWidgets) appCountEl.textContent = "Widgets";
+    else if (searching) appCountEl.textContent = list.length + " results";
+    else appCountEl.textContent = list.length + " apps";
+  }
+
+  function renderPageTabs() {
+    pageTabs.innerHTML = "";
+    pages.forEach((p, i) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "seg" + (i === activePage ? " active" : "");
+      btn.textContent = p.name;
+      btn.addEventListener("click", () => {
+        activePage = i;
+        state.query = "";
+        searchInput.value = "";
+        renderPageTabs();
+        renderTop();
+      });
+      pageTabs.appendChild(btn);
+    });
+  }
+
+  function renderWidgets() {
+    const game = state.recent.find((a) => a.cat === "games") || state.recent[0] || apps.find((a) => a.cat === "games");
+    const bars = [42, 60, 35, 78, 55, 92, 64];
+    const barLabels = ["M", "T", "W", "T", "F", "S", "S"];
+    topWidgets.innerHTML =
+      `<div class="tile continue" data-app="${escapeHtml(game.name)}" style="background:linear-gradient(160deg, ${game.c1}, ${game.c2})">` +
+        `<div class="cont-head"><span>Continue playing</span><span>2h ago</span></div>` +
+        `<div class="cont-main">` +
+          iconMarkup(game, "fake-icon") +
+          `<div class="cont-info">` +
+            `<div class="cont-name">${escapeHtml(game.name)}</div>` +
+            `<div class="cont-sub">Last played 2h ago</div>` +
+          `</div>` +
+        `</div>` +
+        `<div class="cont-foot">` +
+          `<span class="cont-stat">12h 40m played</span>` +
+          `<button class="cont-resume" type="button">Resume</button>` +
+        `</div>` +
+      `</div>` +
+      `<div class="tile playtime">` +
+        `<div class="tile-head"><span>Playtime</span><span>This week</span></div>` +
+        `<div class="playtime-total">6h 42m</div>` +
+        `<div class="playtime-sub">+1h 20m vs last week</div>` +
+        `<div class="bars">${bars.map((h) => `<span style="height:${h}%"></span>`).join("")}</div>` +
+        `<div class="bar-labels">${barLabels.map((l) => `<span>${l}</span>`).join("")}</div>` +
+      `</div>` +
+      `<div class="tile battery">` +
+        `<div class="tile-head"><span>Battery</span><span>Est. 5h 10m</span></div>` +
+        `<div class="batt-row"><span class="batt-pct">78%</span><span class="batt-icon"><i style="width:78%"></i></span></div>` +
+        `<div class="batt-bar"><i style="width:78%"></i></div>` +
+        `<div class="batt-sub">On battery</div>` +
+      `</div>`;
+    topWidgets.querySelectorAll("[data-app]").forEach((el) => {
+      const app = apps.find((a) => a.name === el.dataset.app);
+      if (app) bindAppButton(el, app);
+    });
+  }
+
+  function renderDock() {
+    dockEl.innerHTML = "";
+    for (const item of dockItems) {
+      if (item.type === "folder") {
+        const folder = item;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "dock-item";
+        btn.title = folder.name;
+        btn.setAttribute("aria-label", folder.name);
+        btn.innerHTML = `<span class="dock-icon folder-icon">${escapeHtml(folder.name)}</span>`;
+        btn.addEventListener("click", () => openFolderView(folder));
+        dockEl.appendChild(btn);
+      } else {
+        const a = apps.find((x) => x.name === item.name);
+        if (!a) continue;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "dock-item";
+        btn.title = a.name;
+        btn.setAttribute("aria-label", a.name);
+        btn.innerHTML = iconMarkup(a, "dock-icon");
+        bindAppButton(btn, a);
+        dockEl.appendChild(btn);
+      }
+    }
+  }
+
+  function renderRecent() {
+    recentEl.innerHTML = "";
+    for (const a of state.recent.slice(0, 4)) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "recent-item";
+      btn.innerHTML =
+        iconMarkup(a, "recent-icon") +
+        `<span class="recent-name">${escapeHtml(a.name)}</span>`;
+      bindAppButton(btn, a);
+      recentEl.appendChild(btn);
+    }
+  }
+
+  function launch(app) {
+    if (app.name === "Settings") {
+      goHome();
+      openSettings();
+      return;
+    }
+    clearTimeout(launchTimer);
+    toast.textContent = "Opening " + app.name + "…";
+    toast.classList.add("show");
+    launchTimer = setTimeout(() => {
+      toast.classList.remove("show");
+      openApp(app);
+    }, 650);
+  }
+
+  function openApp(app) {
+    currentApp = app;
+    state.recent = [app, ...state.recent.filter((x) => x !== app)].slice(0, 4);
+    renderRecent();
+    renderWidgets();
+
+    topAppView.style.background = `linear-gradient(160deg, ${app.c1}, ${app.c2})`;
+    paintOpenApp();
+    topAppView.classList.add("open");
+    topAppView.setAttribute("aria-hidden", "false");
+    thor.classList.add("playing");
+
+    npTitle.textContent = app.name;
+    nowPlaying.style.background = `linear-gradient(160deg, ${app.c1}, ${app.c2})`;
+    nowPlaying.classList.add("show");
+    panel.classList.add("hide");
+  }
+
+  function paintIconElement(el, app, baseClass) {
+    const custom = customIcons[app.name];
+    if (custom) {
+      el.className = baseClass + " custom-icon";
+      el.style.background = "";
+      el.innerHTML = `<img class="icon-img" src="${custom}" alt="" />`;
+      return;
+    }
+    if (effectiveStyle(app) === "color") {
+      el.className = baseClass;
+      el.style.background = `linear-gradient(135deg,${app.c1},${app.c2})`;
+      el.innerHTML = app.emoji;
+    } else {
+      el.className = baseClass + " minimal";
+      el.style.background = "";
+      el.innerHTML = iconInner(app);
+    }
+  }
+
+  function paintOpenApp() {
+    if (!currentApp) return;
+    const app = currentApp;
+    topAppView.innerHTML =
+      iconMarkup(app, "fake-icon") +
+      `<span class="fake-name">${escapeHtml(app.name)}</span>` +
+      `<span class="fake-hint">Simulated app — running on the top screen</span>`;
+    paintIconElement(npIcon, app, "np-icon");
+  }
+
+  function applyTheme(theme) {
+    const isLight = theme === "light";
+    thor.dataset.theme = isLight ? "light" : "dark";
+    themeToggle.textContent = isLight ? "Switch to dark UI" : "Switch to light UI";
+    syncSettingsUI();
+  }
+
+  function applyIconStyle(next) {
+    iconStyle = next;
+    iconStyleToggle.textContent = iconStyleLabels[iconStyle];
+    renderTop();
+    renderDock();
+    renderRecent();
+    renderWidgets();
+    paintOpenApp();
+    syncSettingsUI();
+  }
+
+  function applyWallpaper() {
+    document.querySelectorAll(".wallpaper").forEach((w) => {
+      if (customWallpaper) {
+        w.classList.add("custom");
+        w.style.backgroundImage = `url(${customWallpaper})`;
+      } else {
+        w.classList.remove("custom");
+        w.style.backgroundImage = "";
+      }
+    });
+  }
+
+  function applySettings() {
+    thor.classList.toggle("no-labels", !settings.labels);
+    thor.classList.toggle("hide-dock", !settings.dock);
+    thor.classList.toggle("reduce-blur", !settings.blur);
+    thor.classList.toggle("reduce-motion", settings.reduceMotion);
+    thor.dataset.wallpaper = settings.wallpaper;
+    applyWallpaper();
+    syncSettingsUI();
+  }
+
+  function syncSettingsUI() {
+    document.querySelectorAll("#setTheme button").forEach((b) => {
+      b.classList.toggle("active", b.dataset.mode === thor.dataset.theme);
+    });
+    document.querySelectorAll("#setIconStyle button").forEach((b) => {
+      b.classList.toggle("active", b.dataset.icon === iconStyle);
+    });
+    document.querySelectorAll("#setWallpaper button").forEach((b) => {
+      b.classList.toggle("active", !customWallpaper && b.dataset.wall === settings.wallpaper);
+    });
+    wallClearBtn.style.opacity = customWallpaper ? "1" : ".45";
+    labelsBtn.textContent = settings.labels ? "On" : "Off";
+    labelsBtn.setAttribute("aria-pressed", String(settings.labels));
+    dockToggleBtn.textContent = settings.dock ? "On" : "Off";
+    dockToggleBtn.setAttribute("aria-pressed", String(settings.dock));
+    blurToggleBtn.textContent = settings.blur ? "On" : "Off";
+    blurToggleBtn.setAttribute("aria-pressed", String(settings.blur));
+    motionToggleBtn.textContent = settings.reduceMotion ? "On" : "Off";
+    motionToggleBtn.setAttribute("aria-pressed", String(settings.reduceMotion));
+  }
+
+  function refreshIcons() {
+    renderTop();
+    renderDock();
+    renderRecent();
+    renderWidgets();
+    paintOpenApp();
+  }
+
+  function openAppEditor(app) {
+    closeSettings();
+    closeEditor();
+    closeFolderEditor();
+    closeFolderView();
+    editingApp = app;
+    appEditorTitle.textContent = app.name;
+    paintAppEditor();
+    appEditor.classList.add("show");
+    appEditor.setAttribute("aria-hidden", "false");
+  }
+
+  function closeAppEditor() {
+    appEditor.classList.remove("show");
+    appEditor.setAttribute("aria-hidden", "true");
+    editingApp = null;
+  }
+
+  function paintAppEditor() {
+    if (!editingApp) return;
+    const app = editingApp;
+    appEditorPreview.innerHTML = iconMarkup(app, "app-icon");
+    const style = perAppStyle[app.name] || "default";
+    document.querySelectorAll("#appStyleSeg button").forEach((b) => {
+      b.classList.toggle("active", b.dataset.appstyle === style);
+    });
+    appIconClear.style.opacity = customIcons[app.name] ? "1" : ".45";
+  }
+
+  function openSettings() {
+    closeEditor();
+    closeFolderEditor();
+    closeFolderView();
+    settingsPanel.classList.add("show");
+    settingsPanel.setAttribute("aria-hidden", "false");
+    syncSettingsUI();
+  }
+
+  function closeSettings() {
+    settingsPanel.classList.remove("show");
+    settingsPanel.setAttribute("aria-hidden", "true");
+  }
+
+  function openFolderView(folder) {
+    closeSettings();
+    closeEditor();
+    closeFolderEditor();
+    openFolder = folder;
+    folderTitle.textContent = folder.name;
+    folderGrid.innerHTML = "";
+    const contained = folder.apps.map((n) => apps.find((a) => a.name === n)).filter(Boolean);
+    if (contained.length === 0) {
+      const note = document.createElement("div");
+      note.className = "folder-note";
+      note.textContent = "Empty folder";
+      folderGrid.appendChild(note);
+    } else {
+      contained.forEach((a) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "app";
+        btn.innerHTML = iconMarkup(a, "app-icon") + `<span class="app-name">${escapeHtml(a.name)}</span>`;
+        bindAppButton(btn, a, () => { closeFolderView(); launch(a); });
+        folderGrid.appendChild(btn);
+      });
+    }
+    folderOverlay.classList.add("show");
+    folderOverlay.setAttribute("aria-hidden", "false");
+  }
+
+  function closeFolderView() {
+    openFolder = null;
+    folderOverlay.classList.remove("show");
+    folderOverlay.setAttribute("aria-hidden", "true");
+  }
+
+  function renderFolderPicker() {
+    folderPick.innerHTML = "";
+    apps.forEach((a) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pick" + (folderSelection.has(a.name) ? " sel" : "");
+      btn.innerHTML = iconMarkup(a, "recent-icon") + `<span class="pick-name">${escapeHtml(a.name)}</span>`;
+      btn.addEventListener("click", () => {
+        if (folderSelection.has(a.name)) folderSelection.delete(a.name);
+        else folderSelection.add(a.name);
+        btn.classList.toggle("sel", folderSelection.has(a.name));
+      });
+      folderPick.appendChild(btn);
+    });
+  }
+
+  function openFolderEditor() {
+    closeSettings();
+    closeEditor();
+    closeFolderView();
+    folderSelection = new Set();
+    folderNameInput.value = "";
+    renderFolderPicker();
+    folderEditor.classList.add("show");
+    folderEditor.setAttribute("aria-hidden", "false");
+  }
+
+  function closeFolderEditor() {
+    folderEditor.classList.remove("show");
+    folderEditor.setAttribute("aria-hidden", "true");
+  }
+
+  function createFolder() {
+    const name = (folderNameInput.value || "").trim().slice(0, 14) || "Folder";
+    const selected = apps.filter((a) => folderSelection.has(a.name)).map((a) => a.name);
+    dockItems.push({ type: "folder", name: name, apps: selected });
+    renderDock();
+    closeFolderEditor();
+  }
+
+  function cloneDock(items) {
+    return items.map((d) => d.type === "folder" ? { type: "folder", name: d.name, apps: [...d.apps] } : { type: "app", name: d.name });
+  }
+
+  function resetAll() {
+    settings = { labels: true, dock: true, blur: true, reduceMotion: false, wallpaper: "aurora" };
+    iconStyle = "minimal";
+    iconStyleToggle.textContent = iconStyleLabels[iconStyle];
+    customIcons = {};
+    perAppStyle = {};
+    customWallpaper = null;
+    applyTheme("dark");
+    pages = [
+      { name: "Home", type: "widgets" },
+      { name: "Games", type: "games" },
+      { name: "Tools", type: "tools" }
+    ];
+    activePage = 0;
+    dockItems = cloneDock(DEFAULT_DOCK);
+    state.query = "";
+    state.recent = apps.filter((a) => a.cat === "games").slice(0, 4);
+    searchInput.value = "";
+    applySettings();
+    renderPageTabs();
+    renderTop();
+    renderDock();
+    renderRecent();
+    renderWidgets();
+    goHome();
+  }
+
+  function openEditor() {
+    closeSettings();
+    closeFolderEditor();
+    closeFolderView();
+    editorRows.innerHTML = "";
+    pages.forEach((p, i) => {
+      const row = document.createElement("div");
+      row.className = "editor-row";
+      const num = document.createElement("span");
+      num.className = "editor-num";
+      num.textContent = String(i + 1);
+      const name = document.createElement("input");
+      name.className = "editor-name";
+      name.type = "text";
+      name.maxLength = 14;
+      name.value = p.name;
+      const sel = document.createElement("select");
+      sel.className = "editor-type";
+      PAGE_TYPES.forEach((t) => {
+        const opt = document.createElement("option");
+        opt.value = t.value;
+        opt.textContent = t.label;
+        if (t.value === p.type) opt.selected = true;
+        sel.appendChild(opt);
+      });
+      row.append(num, name, sel);
+      editorRows.appendChild(row);
+    });
+    pageEditor.classList.add("show");
+    pageEditor.setAttribute("aria-hidden", "false");
+  }
+
+  function closeEditor() {
+    pageEditor.classList.remove("show");
+    pageEditor.setAttribute("aria-hidden", "true");
+  }
+
+  function saveEditor() {
+    editorRows.querySelectorAll(".editor-row").forEach((row, i) => {
+      const nameInput = row.querySelector(".editor-name");
+      const typeInput = row.querySelector(".editor-type");
+      const name = (nameInput.value || "").trim().slice(0, 14) || ("Page " + (i + 1));
+      pages[i] = { name: name, type: typeInput.value };
+    });
+    closeEditor();
+    renderPageTabs();
+    renderTop();
+    renderWidgets();
+  }
+
+  function goHome() {
+    clearTimeout(launchTimer);
+    currentApp = null;
+    closeSettings();
+    closeFolderEditor();
+    closeEditor();
+    closeFolderView();
+    closeAppEditor();
+    toast.classList.remove("show");
+    topAppView.classList.remove("open");
+    topAppView.setAttribute("aria-hidden", "true");
+    thor.classList.remove("playing");
+    nowPlaying.classList.remove("show");
+    panel.classList.remove("hide");
+  }
+
+  searchInput.addEventListener("input", (e) => {
+    state.query = e.target.value;
+    renderTop();
+  });
+
+  npHome.addEventListener("click", goHome);
+  homeBtn.addEventListener("click", goHome);
+  backBtn.addEventListener("click", goHome);
+  customizeBtn.addEventListener("click", openEditor);
+  editorCancel.addEventListener("click", closeEditor);
+  editorSave.addEventListener("click", saveEditor);
+  settingsClose.addEventListener("click", closeSettings);
+  resetBtn.addEventListener("click", resetAll);
+  folderCancel.addEventListener("click", closeFolderEditor);
+  folderCreate.addEventListener("click", createFolder);
+  folderClose.addEventListener("click", closeFolderView);
+  folderOverlay.addEventListener("click", (e) => { if (e.target === folderOverlay) closeFolderView(); });
+  document.querySelectorAll("#setTheme button").forEach((b) => {
+    b.addEventListener("click", () => applyTheme(b.dataset.mode));
+  });
+  document.querySelectorAll("#setIconStyle button").forEach((b) => {
+    b.addEventListener("click", () => applyIconStyle(b.dataset.icon));
+  });
+  document.querySelectorAll("#setWallpaper button").forEach((b) => {
+    b.addEventListener("click", () => { customWallpaper = null; settings.wallpaper = b.dataset.wall; applySettings(); });
+  });
+  wallUploadBtn.addEventListener("click", () => wallFile.click());
+  wallFile.addEventListener("change", () => {
+    const file = wallFile.files && wallFile.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      customWallpaper = reader.result;
+      applySettings();
+      wallFile.value = "";
+    };
+    reader.readAsDataURL(file);
+  });
+  wallClearBtn.addEventListener("click", () => { customWallpaper = null; applySettings(); });
+  appEditorClose.addEventListener("click", closeAppEditor);
+  document.querySelectorAll("#appStyleSeg button").forEach((b) => {
+    b.addEventListener("click", () => {
+      if (!editingApp) return;
+      if (b.dataset.appstyle === "default") delete perAppStyle[editingApp.name];
+      else perAppStyle[editingApp.name] = b.dataset.appstyle;
+      paintAppEditor();
+      refreshIcons();
+    });
+  });
+  appIconUpload.addEventListener("click", () => appIconFile.click());
+  appIconFile.addEventListener("change", () => {
+    const file = appIconFile.files && appIconFile.files[0];
+    if (!file || !editingApp) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (!editingApp) return;
+      customIcons[editingApp.name] = reader.result;
+      paintAppEditor();
+      refreshIcons();
+      appIconFile.value = "";
+    };
+    reader.readAsDataURL(file);
+  });
+  appIconClear.addEventListener("click", () => {
+    if (!editingApp) return;
+    delete customIcons[editingApp.name];
+    paintAppEditor();
+    refreshIcons();
+  });
+  labelsBtn.addEventListener("click", () => { settings.labels = !settings.labels; applySettings(); });
+  dockToggleBtn.addEventListener("click", () => { settings.dock = !settings.dock; applySettings(); });
+  blurToggleBtn.addEventListener("click", () => { settings.blur = !settings.blur; applySettings(); });
+  motionToggleBtn.addEventListener("click", () => { settings.reduceMotion = !settings.reduceMotion; applySettings(); });
+
+  window.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    if (appEditor.classList.contains("show")) closeAppEditor();
+    else if (settingsPanel.classList.contains("show")) closeSettings();
+    else if (folderEditor.classList.contains("show")) closeFolderEditor();
+    else if (pageEditor.classList.contains("show")) closeEditor();
+    else if (folderOverlay.classList.contains("show")) closeFolderView();
+    else goHome();
+  });
+
+  themeToggle.addEventListener("click", () => {
+    applyTheme(thor.dataset.theme === "light" ? "dark" : "light");
+  });
+
+  const iconStyleOrder = ["minimal", "generic", "color"];
+  const iconStyleLabels = { minimal: "Icons: Minimal", generic: "Icons: Generic", color: "Icons: Color" };
+  iconStyleToggle.addEventListener("click", () => {
+    const i = iconStyleOrder.indexOf(iconStyle);
+    applyIconStyle(iconStyleOrder[(i + 1) % iconStyleOrder.length]);
+  });
+
+  // Mouse wheel over the dock scrolls it horizontally (desktop convenience).
+  dockEl.addEventListener("wheel", (e) => {
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+      dockEl.scrollLeft += e.deltaY;
+      e.preventDefault();
+    }
+  }, { passive: false });
+
+  // Long-press the dock background to create a new folder.
+  let dockPressTimer = null;
+  dockEl.addEventListener("pointerdown", (e) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    if (e.target.closest(".dock-item")) return;
+    clearTimeout(dockPressTimer);
+    dockPressTimer = setTimeout(() => { openFolderEditor(); }, 600);
+  });
+  const cancelDockPress = () => { clearTimeout(dockPressTimer); dockPressTimer = null; };
+  dockEl.addEventListener("pointerup", cancelDockPress);
+  dockEl.addEventListener("pointerleave", cancelDockPress);
+  dockEl.addEventListener("pointercancel", cancelDockPress);
+  dockEl.addEventListener("contextmenu", (e) => e.preventDefault());
+
+  function tick() {
+    const now = new Date();
+    const time = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    clockEl.textContent = time;
+    const tileClock = document.getElementById("tileClock");
+    if (tileClock) tileClock.textContent = time;
+    const tileDate = document.getElementById("tileDate");
+    if (tileDate) tileDate.textContent = now.toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" });
+  }
+  tick();
+  setInterval(tick, 1000);
+
+  const BASE_W = 800;
+  function fit() {
+    const s = Math.min(1, stage.clientWidth / BASE_W);
+    thor.style.transform = `scale(${s})`;
+    stage.style.height = (thor.offsetHeight * s) + "px";
+  }
+  window.addEventListener("resize", fit);
+  window.addEventListener("load", fit);
+
+  applySettings();
+  renderPageTabs();
+  renderTop();
+  renderDock();
+  renderRecent();
+  renderWidgets();
+  fit();
+</script>
+</body>
+</html>
