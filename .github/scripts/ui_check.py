@@ -152,10 +152,22 @@ def main():
     print("UI CHECK: remove the bottom Weather widget")
     root = wait_for_text("Weather")[0]
     weather_center = center(find_text(root, "Weather")[0])
+    bottom_order_before_remove = pref_list("bottom_widgets")
+    weather_position = bottom_order_before_remove.index("weather")
     remove_nodes = find_desc(root, "Remove widget")
     if not remove_nodes:
         raise RuntimeError("no remove-widget controls found")
-    target = min(remove_nodes, key=lambda node: abs(center(node)[0] - weather_center[0]) + abs(center(node)[1] - weather_center[1]))
+    bottom_remove_nodes = [
+        node for node in remove_nodes
+        if abs(center(node)[1] - weather_center[1]) < 80
+    ]
+    bottom_remove_nodes.sort(key=lambda node: center(node)[0])
+    if len(bottom_remove_nodes) != len(bottom_order_before_remove):
+        raise RuntimeError(
+            f"unexpected bottom remove controls: {len(bottom_remove_nodes)} "
+            f"for {bottom_order_before_remove}"
+        )
+    target = bottom_remove_nodes[weather_position]
     tap(*center(target))
     deadline = time.time() + 8
     while time.time() < deadline:
