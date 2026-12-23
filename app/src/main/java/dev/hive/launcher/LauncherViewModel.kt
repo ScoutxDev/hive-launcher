@@ -58,6 +58,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val _query = MutableStateFlow("")
     val query: StateFlow<String> = _query.asStateFlow()
 
+    private val _showPageEditor = MutableStateFlow(false)
+    val showPageEditor: StateFlow<Boolean> = _showPageEditor.asStateFlow()
+
     private var pendingPackage: String? = null
     private var pendingIsGame: Boolean = false
     private var pendingStartedAt: Long = 0L
@@ -223,6 +226,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         _query.value = value
     }
 
+    fun setPageEditorVisible(visible: Boolean) {
+        _showPageEditor.value = visible
+    }
+
     fun addFolder(name: String, appPackages: List<String>) {
         val cleanName = name.trim().take(14).ifEmpty { "Folder" }
         val next = _dock.value + DockEntry.folder(cleanName, appPackages)
@@ -243,6 +250,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         store.savePages(pages)
         _activePage.value = 0
         _query.value = ""
+        _showPageEditor.value = false
 
         val dock = buildDefaultDock(_apps.value)
         _dock.value = dock

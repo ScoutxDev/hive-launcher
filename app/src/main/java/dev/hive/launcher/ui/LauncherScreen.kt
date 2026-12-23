@@ -175,7 +175,10 @@ fun wallpaperColors(preset: String, dark: Boolean): WallpaperColors {
 }
 
 @Composable
-fun LauncherScreen(viewModel: LauncherViewModel = viewModel()) {
+fun LauncherScreen(
+    viewModel: LauncherViewModel = viewModel(),
+    showControlPanel: Boolean = true,
+) {
     val apps by viewModel.apps.collectAsState()
     val settings by viewModel.settings.collectAsState()
     val pages by viewModel.pages.collectAsState()
@@ -186,12 +189,12 @@ fun LauncherScreen(viewModel: LauncherViewModel = viewModel()) {
     val playtime by viewModel.playtime.collectAsState()
     val activePage by viewModel.activePage.collectAsState()
     val query by viewModel.query.collectAsState()
+    val showPageEditor by viewModel.showPageEditor.collectAsState()
 
     val dark = settings.theme != "light"
     val palette = remember(dark) { launcherPalette(dark) }
 
     var showSettings by remember { mutableStateOf(false) }
-    var showPageEditor by remember { mutableStateOf(false) }
     var showFolderEditor by remember { mutableStateOf(false) }
     var editingApp by remember { mutableStateOf<AppInfo?>(null) }
     var openFolderName by remember { mutableStateOf<String?>(null) }
@@ -286,18 +289,20 @@ fun LauncherScreen(viewModel: LauncherViewModel = viewModel()) {
                     )
                 }
 
-                BottomControlPanel(
-                    pages = pages,
-                    activePage = activePage,
-                    query = query,
-                    palette = palette,
-                    onPageSelected = { index ->
-                        viewModel.setActivePage(index)
-                        viewModel.setQuery("")
-                    },
-                    onQueryChange = viewModel::setQuery,
-                    onEditPages = { showPageEditor = true },
-                )
+                if (showControlPanel) {
+                    BottomControlPanel(
+                        pages = pages,
+                        activePage = activePage,
+                        query = query,
+                        palette = palette,
+                        onPageSelected = { index ->
+                            viewModel.setActivePage(index)
+                            viewModel.setQuery("")
+                        },
+                        onQueryChange = viewModel::setQuery,
+                        onEditPages = { viewModel.setPageEditorVisible(true) },
+                    )
+                }
             }
 
             val folder = openFolderName?.let { name -> dock.firstOrNull { it.isFolder && it.name == name } }
@@ -354,10 +359,10 @@ fun LauncherScreen(viewModel: LauncherViewModel = viewModel()) {
                 PageEditorOverlay(
                     pages = pages,
                     palette = palette,
-                    onDismiss = { showPageEditor = false },
+                    onDismiss = { viewModel.setPageEditorVisible(false) },
                     onSave = { newPages ->
                         viewModel.updatePages(newPages)
-                        showPageEditor = false
+                        viewModel.setPageEditorVisible(false)
                     },
                 )
             }
@@ -1245,4 +1250,57 @@ private fun Context.findActivity(): Activity? = when (this) {
     is Activity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null
+}
+
+/**
+ * Content for the secondary display on dual-screen devices (AYN Thor and
+ * similar). It hosts the touch control panel (page tabs, search, edit pages).
+ */
+@Composable
+fun SecondaryScreen(viewModel: LauncherViewModel) {
+    val settings by viewModel.settings.collectAsState()
+    val pages by viewModel.pages.collectAsState()
+    val activePage by viewModel.activePage.collectAsState()
+    val query by viewModel.query.collectAsState()
+
+    val dark = settings.theme != "light"
+    val palette = remember(dark) { launcherPalette(dark) }
+
+    HiveLauncherTheme(darkTheme = dark) {
+        Box(Modifier.fillMaxSize()) {
+            Wallpaper(
+                settings = settings,
+                palette = palette,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(14.dp),
+            ) {
+                Text(
+                    text = "Pages",
+                    color = palette.ink,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                )
+                Spacer(Modifier.height(6.dp))
+                BottomControlPanel(
+                    pages = pages,
+                    activePage = activePage,
+                    query = query,
+                    palette = palette,
+                    onPageSelected = { index ->
+                        viewModel.setActivePage(index)
+                        viewModel.setQuery("")
+                    },
+                    onQueryChange = viewModel::setQuery,
+                    onEditPages = { viewModel.setPageEditorVisible(true) },
+                )
+            }
+        }
+    }
 }
