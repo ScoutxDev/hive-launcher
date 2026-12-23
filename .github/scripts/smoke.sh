@@ -11,6 +11,8 @@ fail() {
 if ! adb install -r app/build/outputs/apk/debug/app-debug.apk; then
   fail "install failed"
 fi
+echo "--- set Hive as default home for a clean UI run ---"
+adb shell cmd role add-role-holder --user 0 android.app.role.HOME dev.hive.launcher || true
 adb logcat -c
 
 echo "--- displays (initial) ---"
@@ -50,6 +52,7 @@ fi
 echo "APP STILL RUNNING after display removal"
 
 echo "--- relaunch check ---"
+adb shell input keyevent 4 || true
 adb shell am force-stop dev.hive.launcher
 adb logcat -c
 adb shell am start -n dev.hive.launcher/.MainActivity || fail "relaunch am start failed"
@@ -63,4 +66,9 @@ if [ -z "$pidof_app" ]; then
   fail "app process not running after relaunch"
 fi
 echo "APP RUNNING after relaunch"
+
+echo "--- UI edit-mode checks ---"
+if ! python3 .github/scripts/ui_check.py; then
+  fail "UI edit-mode checks failed"
+fi
 echo "SMOKE TEST PASSED"

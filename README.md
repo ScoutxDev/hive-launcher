@@ -5,7 +5,7 @@ A Cocoon-Shell-style game launcher for Android, built from scratch with
 supports dual screens (e.g. the AYN Thor) while falling back to a single-screen
 layout on regular Android devices.
 
-> **Status:** v0.3.0 preview. The Android app implements the approved iOS-style
+> **Status:** v0.3.1 preview. The Android app implements the approved iOS-style
 > launcher design. The interactive HTML prototype that we iterated on lives at
 > [`design/preview.html`](design/preview.html) and opens in any browser.
 
@@ -24,9 +24,9 @@ layout on regular Android devices.
 - **Per-app icon customization** — long-press an app to enter edit mode, then
   tap it to choose a per-app style or upload a custom icon
 - **Edit mode** — long-press any app or widget to make all icons shake; drag
-  apps to reorder them, drag one dock app onto another to create a named
-  folder, remove widgets with their X badge, and tap the top-right **+** to add
-  widgets
+  apps to reorder them, drag widgets to reorder widgets, drag one dock app onto
+  another to create a named folder, remove widgets with their X badge, and tap
+  the **+** control to add widgets
 - **Dock** — compact, centered, horizontally scrollable glass dock. Apps can be
   reordered by dragging them; dropping one app on another creates a named
   folder; folder tiles show the folder name
@@ -35,8 +35,9 @@ layout on regular Android devices.
   apps), horizontal swipe between pages, search and an Edit pages editor; the
   second screen follows page changes
 - **Widgets** — Continue Playing, Playtime (weekly tracking), Battery, Weather
-  and Recent; widgets on the Home/widget page can be added or removed in edit
-  mode. The lower control panel also shows compact Weather and Recent widgets
+  and Recent; widgets on the Home/widget page can be reordered, added or removed
+  in edit mode. The lower control panel also shows compact Weather and Recent
+  widgets, which can be reordered, removed or re-added from the bottom screen
 - **Settings app** — the "Hive Settings" icon opens a settings panel with theme,
   wallpaper presets, custom wallpaper upload, icon style, app labels, dock
   visibility, glass blur, reduce motion, default-home shortcut and update check
