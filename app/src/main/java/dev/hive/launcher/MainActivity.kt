@@ -1,15 +1,21 @@
 package dev.hive.launcher
 
 import android.app.Presentation
+import android.app.role.RoleManager
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.hardware.display.DisplayManager
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.view.Display
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
@@ -34,6 +40,12 @@ class MainActivity : ComponentActivity() {
     private val secondaryActive = mutableStateOf(false)
     private var secondaryPresentation: Presentation? = null
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val prefs by lazy { getSharedPreferences("hive_launcher", Context.MODE_PRIVATE) }
+    private var roleRequested = false
+
+    private val roleLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { /* The role result is reflected by the system; nothing to handle here. */ }
 
     private val displayManager: DisplayManager by lazy {
         getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
@@ -60,6 +72,7 @@ class MainActivity : ComponentActivity() {
             LauncherScreen(
                 viewModel = viewModel,
                 showControlPanel = !secondaryActive.value,
+                onRequestDefaultHome = { requestDefaultHome() },
             )
         }
     }
@@ -74,7 +87,40 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         viewModel.onLauncherResumed()
         viewModel.refreshApps()
+        maybePromptForDefaultHome()
         updateSecondaryDisplay()
+    }
+
+    private fun isDefaultHome(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val roleManager = getSystemService(RoleManager::class.java)
+            return roleManager?.isRoleHeld(RoleManager.ROLE_HOME) == true
+        }
+        val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val resolved = packageManager.resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
+        return resolved?.activityInfo?.packageName == packageName
+    }
+
+    private fun requestDefaultHome() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val roleManager = getSystemService(RoleManager::class.java) ?: return
+            if (roleManager.isRoleHeld(RoleManager.ROLE_HOME)) return
+            if (roleManager.isRoleAvailable(RoleManager.ROLE_HOME)) {
+                roleRequested = true
+                roleLauncher.launch(roleManager.createRequestRoleIntent(RoleManager.ROLE_HOME))
+            }
+        } else {
+            roleRequested = true
+            runCatching { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
+        }
+    }
+
+    private fun maybePromptForDefaultHome() {
+        if (roleRequested || isDefaultHome()) return
+        if (!prefs.getBoolean("home_role_prompted", false)) {
+            prefs.edit().putBoolean("home_role_prompted", true).apply()
+            requestDefaultHome()
+        }
     }
 
     override fun onStop() {

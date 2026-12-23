@@ -8,7 +8,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -32,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -42,6 +45,19 @@ import dev.hive.launcher.data.IconStyle
 import dev.hive.launcher.data.LauncherSettings
 import dev.hive.launcher.data.PageConfig
 import dev.hive.launcher.data.PageType
+import dev.hive.launcher.data.UpdateInfo
+
+@Composable
+fun Modifier.tapToDismiss(onDismiss: () -> Unit): Modifier = clickable(
+    interactionSource = remember { MutableInteractionSource() },
+    indication = null,
+    onClick = onDismiss,
+)
+
+/** Stops taps on the overlay card from reaching the dismissable scrim behind it. */
+fun Modifier.consumeTaps(): Modifier = pointerInput(Unit) {
+    detectTapGestures { }
+}
 
 @Composable
 fun FolderOverlay(
@@ -59,15 +75,17 @@ fun FolderOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.45f)),
+            .background(Color.Black.copy(alpha = 0.5f))
+            .tapToDismiss(onDismiss),
         contentAlignment = Alignment.Center,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth(0.8f)
                 .clip(RoundedCornerShape(28.dp))
-                .background(palette.glass)
+                .background(palette.card)
                 .border(1.dp, palette.glassBorder, RoundedCornerShape(28.dp))
+                .consumeTaps()
                 .padding(18.dp),
         ) {
             Row(
@@ -121,7 +139,8 @@ fun PageEditorOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.45f)),
+            .background(Color.Black.copy(alpha = 0.5f))
+            .tapToDismiss(onDismiss),
         contentAlignment = Alignment.Center,
     ) {
         Column(
@@ -129,8 +148,9 @@ fun PageEditorOverlay(
                 .fillMaxWidth(0.86f)
                 .heightIn(max = 560.dp)
                 .clip(RoundedCornerShape(26.dp))
-                .background(palette.glass)
+                .background(palette.card)
                 .border(1.dp, palette.glassBorder, RoundedCornerShape(26.dp))
+                .consumeTaps()
                 .verticalScroll(rememberScrollState())
                 .padding(18.dp),
         ) {
@@ -205,7 +225,8 @@ fun FolderEditorOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.45f)),
+            .background(Color.Black.copy(alpha = 0.5f))
+            .tapToDismiss(onDismiss),
         contentAlignment = Alignment.Center,
     ) {
         Column(
@@ -213,8 +234,9 @@ fun FolderEditorOverlay(
                 .fillMaxWidth(0.86f)
                 .heightIn(max = 560.dp)
                 .clip(RoundedCornerShape(26.dp))
-                .background(palette.glass)
+                .background(palette.card)
                 .border(1.dp, palette.glassBorder, RoundedCornerShape(26.dp))
+                .consumeTaps()
                 .padding(18.dp),
         ) {
             Text("New dock folder", color = palette.ink, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
@@ -321,15 +343,17 @@ fun AppEditorOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.45f)),
+            .background(Color.Black.copy(alpha = 0.55f))
+            .tapToDismiss(onDismiss),
         contentAlignment = Alignment.Center,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth(0.86f)
                 .clip(RoundedCornerShape(26.dp))
-                .background(palette.glass)
+                .background(palette.card)
                 .border(1.dp, palette.glassBorder, RoundedCornerShape(26.dp))
+                .consumeTaps()
                 .padding(18.dp),
         ) {
             Row(
@@ -392,9 +416,79 @@ fun AppEditorOverlay(
 }
 
 @Composable
+fun UpdateOverlay(
+    currentVersion: String,
+    version: String,
+    downloading: Boolean,
+    message: String?,
+    palette: LauncherPalette,
+    onUpdate: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.55f))
+            .tapToDismiss(onDismiss),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth(0.82f)
+                .clip(RoundedCornerShape(26.dp))
+                .background(palette.card)
+                .border(1.dp, palette.glassBorder, RoundedCornerShape(26.dp))
+                .consumeTaps()
+                .padding(20.dp),
+        ) {
+            Text(
+                text = "Update available",
+                color = palette.ink,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.ExtraBold,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Hive Launcher v$version is ready. You have v$currentVersion.",
+                color = palette.inkMuted,
+                fontSize = 12.sp,
+            )
+            if (!message.isNullOrBlank()) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = message,
+                    color = palette.inkMuted,
+                    fontSize = 11.sp,
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onClick = onDismiss) { Text("Later") }
+                Spacer(Modifier.width(6.dp))
+                Button(
+                    onClick = onUpdate,
+                    enabled = !downloading,
+                ) {
+                    Text(if (downloading) "Downloading…" else "Update now")
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun SettingsOverlay(
     settings: LauncherSettings,
     palette: LauncherPalette,
+    currentVersion: String,
+    updateInfo: UpdateInfo?,
+    updateChecking: Boolean,
+    updateDownloading: Boolean,
+    updateMessage: String?,
     onDismiss: () -> Unit,
     onTheme: (String) -> Unit,
     onWallpaper: (String) -> Unit,
@@ -406,6 +500,9 @@ fun SettingsOverlay(
     onGlassBlur: (Boolean) -> Unit,
     onReduceMotion: (Boolean) -> Unit,
     onReset: () -> Unit,
+    onRequestDefaultHome: () -> Unit,
+    onCheckUpdates: () -> Unit,
+    onInstallUpdate: (UpdateInfo) -> Unit,
 ) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) onUploadWallpaper(uri)
@@ -413,11 +510,18 @@ fun SettingsOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(palette.scrim),
+            .background(Color.Black.copy(alpha = 0.55f))
+            .tapToDismiss(onDismiss),
+        contentAlignment = Alignment.Center,
     ) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth(0.92f)
+                .fillMaxHeight(0.9f)
+                .clip(RoundedCornerShape(28.dp))
+                .background(palette.card)
+                .border(1.dp, palette.glassBorder, RoundedCornerShape(28.dp))
+                .consumeTaps()
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
@@ -477,9 +581,48 @@ fun SettingsOverlay(
                     TogglePill(settings.labels, palette) { onLabels(!settings.labels) }
                 }
             }
+            SettingsCard(palette, "Launcher") {
+                SettingRow("Default home app", palette) {
+                    MiniButton("Set default", palette) { onRequestDefaultHome() }
+                }
+            }
             SettingsCard(palette, "Dock") {
                 SettingRow("Show dock", palette) {
                     TogglePill(settings.dockVisible, palette) { onDockVisible(!settings.dockVisible) }
+                }
+            }
+            SettingsCard(palette, "Updates") {
+                SettingRow("Installed version", palette) {
+                    Text(
+                        text = currentVersion,
+                        color = palette.inkMuted,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+                SettingRow("Check for updates", palette) {
+                    MiniButton(
+                        text = if (updateChecking) "Checking…" else "Check now",
+                        palette = palette,
+                        enabled = !updateChecking,
+                    ) { onCheckUpdates() }
+                }
+                if (updateInfo != null) {
+                    SettingRow("Update available", palette) {
+                        MiniButton(
+                            text = if (updateDownloading) "Downloading…" else "Install v${updateInfo.version}",
+                            palette = palette,
+                            enabled = !updateDownloading,
+                        ) { onInstallUpdate(updateInfo) }
+                    }
+                }
+                if (!updateMessage.isNullOrBlank()) {
+                    Text(
+                        text = updateMessage,
+                        color = palette.inkMuted,
+                        fontSize = 10.sp,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
                 }
             }
             SettingsCard(palette, "Performance") {

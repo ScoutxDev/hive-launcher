@@ -59,6 +59,22 @@ data class DockEntry(
     }
 }
 
+val DEFAULT_WIDGETS = listOf("continue", "playtime", "battery")
+
+data class WidgetOption(
+    val id: String,
+    val title: String,
+    val description: String,
+)
+
+val ALL_WIDGET_OPTIONS = listOf(
+    WidgetOption("continue", "Continue Playing", "Resume the last game"),
+    WidgetOption("playtime", "Playtime", "Weekly playtime chart"),
+    WidgetOption("battery", "Battery", "Battery level and status"),
+    WidgetOption("weather", "Weather", "Current conditions"),
+    WidgetOption("recent", "Recent", "Recently launched apps"),
+)
+
 data class LauncherSettings(
     val theme: String = "dark",
     val wallpaper: String = "aurora",
@@ -68,12 +84,19 @@ data class LauncherSettings(
     val glassBlur: Boolean = true,
     val reduceMotion: Boolean = false,
     val customWallpaperPath: String? = null,
+    val widgets: List<String> = DEFAULT_WIDGETS,
 )
 
 data class PlaytimeState(
     val byDay: Map<String, Int> = emptyMap(),
     val totalByPackage: Map<String, Int> = emptyMap(),
     val lastPlayed: Map<String, Long> = emptyMap(),
+)
+
+data class UpdateInfo(
+    val version: String,
+    val downloadUrl: String,
+    val releaseUrl: String,
 )
 
 fun defaultPages(): List<PageConfig> = listOf(

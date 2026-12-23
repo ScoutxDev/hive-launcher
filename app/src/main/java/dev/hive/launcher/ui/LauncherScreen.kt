@@ -24,6 +24,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -108,6 +110,7 @@ data class LauncherPalette(
     val glassBorder: Color,
     val scrim: Color,
     val accent: Color,
+    val card: Color,
 )
 
 private fun launcherPalette(dark: Boolean): LauncherPalette = if (dark) {
@@ -119,6 +122,7 @@ private fun launcherPalette(dark: Boolean): LauncherPalette = if (dark) {
         glassBorder = Color.White.copy(alpha = 0.22f),
         scrim = Color(0xFF080B12).copy(alpha = 0.94f),
         accent = Color(0xFFFFC94A),
+        card = Color(0xFF121722),
     )
 } else {
     LauncherPalette(
@@ -129,6 +133,7 @@ private fun launcherPalette(dark: Boolean): LauncherPalette = if (dark) {
         glassBorder = Color.White.copy(alpha = 0.8f),
         scrim = Color(0xFFF8FAFF).copy(alpha = 0.95f),
         accent = Color(0xFFFFB703),
+        card = Color(0xFFF7F9FC),
     )
 }
 
@@ -178,6 +183,7 @@ fun wallpaperColors(preset: String, dark: Boolean): WallpaperColors {
 fun LauncherScreen(
     viewModel: LauncherViewModel = viewModel(),
     showControlPanel: Boolean = true,
+    onRequestDefaultHome: () -> Unit = {},
 ) {
     val apps by viewModel.apps.collectAsState()
     val settings by viewModel.settings.collectAsState()
@@ -190,14 +196,19 @@ fun LauncherScreen(
     val activePage by viewModel.activePage.collectAsState()
     val query by viewModel.query.collectAsState()
     val showPageEditor by viewModel.showPageEditor.collectAsState()
+    val pageOrders by viewModel.pageOrders.collectAsState()
+    val updateInfo by viewModel.updateInfo.collectAsState()
+    val updateChecking by viewModel.updateChecking.collectAsState()
+    val updateDownloading by viewModel.updateDownloading.collectAsState()
+    val updateMessage by viewModel.updateMessage.collectAsState()
 
     val dark = settings.theme != "light"
     val palette = remember(dark) { launcherPalette(dark) }
 
     var showSettings by remember { mutableStateOf(false) }
-    var showFolderEditor by remember { mutableStateOf(false) }
     var editingApp by remember { mutableStateOf<AppInfo?>(null) }
     var openFolderName by remember { mutableStateOf<String?>(null) }
+    var dismissedUpdateVersion by remember { mutableStateOf<String?>(null) }
 
     val context = LocalContext.current
     val view = LocalView.current
@@ -213,17 +224,8 @@ fun LauncherScreen(
         }
     }
 
-    val page = pages.getOrNull(activePage) ?: pages.firstOrNull()
     val searchText = query.trim()
     val showingSearch = searchText.isNotEmpty()
-    val showWidgets = !showingSearch && page?.type == PageType.WIDGETS
-    val contentApps = when {
-        showingSearch -> apps.filter { it.label.contains(searchText, ignoreCase = true) }
-        page?.type == PageType.GAMES -> apps.filter { it.isGame }
-        page?.type == PageType.TOOLS -> apps.filter { !it.isGame }
-        page?.type == PageType.ALL -> apps
-        else -> emptyList()
-    }
 
     val launchOrOpen: (AppInfo) -> Unit = { app ->
         if (app.isHiveSettings) {
@@ -249,21 +251,29 @@ fun LauncherScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 14.dp, vertical = 6.dp),
                 ) {
-                    if (showWidgets) {
-                        WidgetsDashboard(
-                            apps = apps,
-                            recent = recent,
-                            playtime = playtime,
-                            settings = settings,
-                            perAppStyle = perAppStyle,
-                            customIcons = customIcons,
-                            palette = palette,
-                            onLaunch = launchOrOpen,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    } else {
+                    val pagerState = rememberPagerState(
+                        initialPage = activePage,
+                        pageCount = { pages.size.coerceAtLeast(1) },
+                    )
+                    LaunchedEffect(activePage) {
+                        if (pages.isNotEmpty() && activePage in pages.indices &&
+                            pagerState.currentPage != activePage
+                        ) {
+                            pagerState.scrollToPage(activePage)
+                        }
+                    }
+                    LaunchedEffect(pagerState.currentPage, pagerState.isScrollInProgress, pages.size) {
+                        if (!pagerState.isScrollInProgress) {
+                            val settled = pagerState.currentPage
+                            if (settled in pages.indices && settled != activePage) {
+                                viewModel.setActivePage(settled)
+                            }
+                        }
+                    }
+
+                    if (showingSearch) {
                         AppsGrid(
-                            apps = contentApps,
+                            apps = apps.filter { it.label.contains(searchText, ignoreCase = true) },
                             settings = settings,
                             perAppStyle = perAppStyle,
                             customIcons = customIcons,
@@ -271,6 +281,38 @@ fun LauncherScreen(
                             onAppClick = launchOrOpen,
                             onAppLongClick = { app -> editingApp = app },
                         )
+                    } else if (pages.isNotEmpty()) {
+                        HorizontalPager(
+                            state = pagerState,
+                            modifier = Modifier.fillMaxSize(),
+                        ) { pageIndex ->
+                            val page = pages.getOrNull(pageIndex) ?: return@HorizontalPager
+                            when (page.type) {
+                                PageType.WIDGETS -> WidgetsDashboard(
+                                    apps = apps,
+                                    recent = recent,
+                                    playtime = playtime,
+                                    settings = settings,
+                                    perAppStyle = perAppStyle,
+                                    customIcons = customIcons,
+                                    palette = palette,
+                                    onLaunch = launchOrOpen,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                                else -> AppsGrid(
+                                    apps = orderApps(
+                                        pageBaseApps(apps, page.type),
+                                        pageOrders[pageIndex],
+                                    ),
+                                    settings = settings,
+                                    perAppStyle = perAppStyle,
+                                    customIcons = customIcons,
+                                    palette = palette,
+                                    onAppClick = launchOrOpen,
+                                    onAppLongClick = { app -> editingApp = app },
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -285,7 +327,6 @@ fun LauncherScreen(
                         onAppClick = launchOrOpen,
                         onAppLongClick = { app -> editingApp = app },
                         onFolderClick = { entry -> openFolderName = entry.name },
-                        onLongPressDock = { showFolderEditor = true },
                     )
                 }
 
@@ -295,6 +336,12 @@ fun LauncherScreen(
                         activePage = activePage,
                         query = query,
                         palette = palette,
+                        apps = apps,
+                        settings = settings,
+                        perAppStyle = perAppStyle,
+                        customIcons = customIcons,
+                        recent = recent,
+                        onAppClick = launchOrOpen,
                         onPageSelected = { index ->
                             viewModel.setActivePage(index)
                             viewModel.setQuery("")
@@ -340,21 +387,6 @@ fun LauncherScreen(
                 )
             }
 
-            if (showFolderEditor) {
-                FolderEditorOverlay(
-                    apps = apps,
-                    settings = settings,
-                    perAppStyle = perAppStyle,
-                    customIcons = customIcons,
-                    palette = palette,
-                    onDismiss = { showFolderEditor = false },
-                    onAdd = { name, selected ->
-                        viewModel.addFolder(name, selected)
-                        showFolderEditor = false
-                    },
-                )
-            }
-
             if (showPageEditor) {
                 PageEditorOverlay(
                     pages = pages,
@@ -371,6 +403,11 @@ fun LauncherScreen(
                 SettingsOverlay(
                     settings = settings,
                     palette = palette,
+                    currentVersion = viewModel.currentVersion,
+                    updateInfo = updateInfo,
+                    updateChecking = updateChecking,
+                    updateDownloading = updateDownloading,
+                    updateMessage = updateMessage,
                     onDismiss = { showSettings = false },
                     onTheme = viewModel::setTheme,
                     onWallpaper = viewModel::setWallpaper,
@@ -382,7 +419,24 @@ fun LauncherScreen(
                     onGlassBlur = viewModel::setGlassBlur,
                     onReduceMotion = viewModel::setReduceMotion,
                     onReset = viewModel::resetCustomizations,
+                    onRequestDefaultHome = onRequestDefaultHome,
+                    onCheckUpdates = { viewModel.checkForUpdates(force = true) },
+                    onInstallUpdate = { info -> viewModel.downloadAndInstallUpdate(info) },
                 )
+            }
+
+            updateInfo?.let { info ->
+                if (info.version != dismissedUpdateVersion) {
+                    UpdateOverlay(
+                        currentVersion = viewModel.currentVersion,
+                        version = info.version,
+                        downloading = updateDownloading,
+                        message = updateMessage,
+                        palette = palette,
+                        onUpdate = { viewModel.downloadAndInstallUpdate(info) },
+                        onDismiss = { dismissedUpdateVersion = info.version },
+                    )
+                }
             }
         }
     }
@@ -500,11 +554,11 @@ fun AppIcon(
     val containerBg = if (isBitmap) {
         Color.Transparent
     } else if (palette.dark) {
-        Color.White.copy(alpha = 0.06f)
+        Color.White.copy(alpha = 0.12f)
     } else {
-        Color.White.copy(alpha = 0.35f)
+        Color.White.copy(alpha = 0.6f)
     }
-    val borderColor = if (palette.dark) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.7f)
+    val borderColor = if (palette.dark) Color.White.copy(alpha = 0.34f) else Color.White.copy(alpha = 0.85f)
 
     Box(
         modifier = modifier
@@ -1098,7 +1152,6 @@ fun Dock(
     onAppClick: (AppInfo) -> Unit,
     onAppLongClick: (AppInfo) -> Unit,
     onFolderClick: (DockEntry) -> Unit,
-    onLongPressDock: () -> Unit,
 ) {
     Box(
         modifier = Modifier
@@ -1111,10 +1164,7 @@ fun Dock(
                 .fillMaxWidth(0.75f)
                 .clip(RoundedCornerShape(28.dp))
                 .background(palette.glass)
-                .border(1.dp, palette.glassBorder, RoundedCornerShape(28.dp))
-                .pointerInput(Unit) {
-                    detectTapGestures(onLongPress = { onLongPressDock() })
-                },
+                .border(1.dp, palette.glassBorder, RoundedCornerShape(28.dp)),
         ) {
             LazyRow(
                 modifier = Modifier
@@ -1181,6 +1231,12 @@ fun BottomControlPanel(
     activePage: Int,
     query: String,
     palette: LauncherPalette,
+    apps: List<AppInfo>,
+    settings: LauncherSettings,
+    perAppStyle: Map<String, IconStyle>,
+    customIcons: Map<String, String>,
+    recent: List<String>,
+    onAppClick: (AppInfo) -> Unit,
     onPageSelected: (Int) -> Unit,
     onQueryChange: (String) -> Unit,
     onEditPages: () -> Unit,
@@ -1248,7 +1304,116 @@ fun BottomControlPanel(
                 )
             },
         )
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            BottomWeatherCard(
+                palette = palette,
+                modifier = Modifier.weight(1f).height(68.dp),
+            )
+            BottomRecentCard(
+                apps = apps,
+                recent = recent,
+                settings = settings,
+                perAppStyle = perAppStyle,
+                customIcons = customIcons,
+                palette = palette,
+                onAppClick = onAppClick,
+                modifier = Modifier.weight(1f).height(68.dp),
+            )
+        }
     }
+}
+
+@Composable
+private fun BottomWeatherCard(
+    palette: LauncherPalette,
+    modifier: Modifier = Modifier,
+) {
+    GlassCard(modifier = modifier, palette = palette) {
+        Text(
+            text = "Weather",
+            color = palette.inkMuted,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.sp,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = "72° Sunny",
+            color = palette.ink,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.ExtraBold,
+        )
+    }
+}
+
+@Composable
+private fun BottomRecentCard(
+    apps: List<AppInfo>,
+    recent: List<String>,
+    settings: LauncherSettings,
+    perAppStyle: Map<String, IconStyle>,
+    customIcons: Map<String, String>,
+    palette: LauncherPalette,
+    onAppClick: (AppInfo) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    GlassCard(modifier = modifier, palette = palette) {
+        Text(
+            text = "Recent",
+            color = palette.inkMuted,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.sp,
+        )
+        Spacer(Modifier.height(4.dp))
+        val recentApps = remember(recent, apps) {
+            recent.asSequence()
+                .mapNotNull { pkg ->
+                    apps.firstOrNull { it.packageName == pkg && !it.isHiveSettings }
+                }
+                .take(4)
+                .toList()
+        }
+        if (recentApps.isEmpty()) {
+            Text("No recent apps", color = palette.inkMuted, fontSize = 10.sp)
+        } else {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                recentApps.forEach { app ->
+                    AppIcon(
+                        app = app,
+                        settings = settings,
+                        perAppStyle = perAppStyle,
+                        customIcons = customIcons,
+                        palette = palette,
+                        size = 26.dp,
+                        modifier = Modifier.pointerInput(app.packageName) {
+                            detectTapGestures(onTap = { onAppClick(app) })
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun pageBaseApps(apps: List<AppInfo>, type: PageType): List<AppInfo> = when (type) {
+    PageType.GAMES -> apps.filter { it.isGame }
+    PageType.TOOLS -> apps.filter { !it.isGame }
+    PageType.ALL -> apps
+    PageType.WIDGETS -> emptyList()
+}
+
+private fun orderApps(base: List<AppInfo>, order: List<String>?): List<AppInfo> {
+    if (order == null) return base
+    val index = order.withIndex().associate { (position, packageName) -> packageName to position }
+    return base.sortedBy { index[it.packageName] ?: Int.MAX_VALUE }
 }
 
 private fun Context.findActivity(): Activity? = when (this) {
@@ -1267,6 +1432,10 @@ fun SecondaryScreen(viewModel: LauncherViewModel) {
     val pages by viewModel.pages.collectAsState()
     val activePage by viewModel.activePage.collectAsState()
     val query by viewModel.query.collectAsState()
+    val apps by viewModel.apps.collectAsState()
+    val recent by viewModel.recent.collectAsState()
+    val perAppStyle by viewModel.perAppStyle.collectAsState()
+    val customIcons by viewModel.customIcons.collectAsState()
 
     val dark = settings.theme != "light"
     val palette = remember(dark) { launcherPalette(dark) }
@@ -1298,6 +1467,12 @@ fun SecondaryScreen(viewModel: LauncherViewModel) {
                     activePage = activePage,
                     query = query,
                     palette = palette,
+                    apps = apps,
+                    settings = settings,
+                    perAppStyle = perAppStyle,
+                    customIcons = customIcons,
+                    recent = recent,
+                    onAppClick = { app -> if (!app.isHiveSettings) viewModel.launchApp(app) },
                     onPageSelected = { index ->
                         viewModel.setActivePage(index)
                         viewModel.setQuery("")

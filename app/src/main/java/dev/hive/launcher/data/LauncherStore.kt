@@ -23,6 +23,7 @@ class LauncherStore(context: Context) {
         glassBlur = prefs.getBoolean("glass_blur", true),
         reduceMotion = prefs.getBoolean("reduce_motion", false),
         customWallpaperPath = prefs.getString("custom_wallpaper", null),
+        widgets = loadWidgets(),
     )
 
     fun saveSettings(settings: LauncherSettings) {
@@ -35,7 +36,60 @@ class LauncherStore(context: Context) {
             .putBoolean("glass_blur", settings.glassBlur)
             .putBoolean("reduce_motion", settings.reduceMotion)
             .putString("custom_wallpaper", settings.customWallpaperPath)
+            .putString("widgets", writeStringList(settings.widgets).toString())
             .apply()
+    }
+
+    private fun loadWidgets(): List<String> {
+        val raw = prefs.getString("widgets", null) ?: return DEFAULT_WIDGETS
+        return try {
+            val array = JSONArray(raw)
+            val result = mutableListOf<String>()
+            for (i in 0 until array.length()) {
+                val value = array.optString(i, "")
+                if (value.isNotEmpty()) result.add(value)
+            }
+            result
+        } catch (_: Exception) {
+            DEFAULT_WIDGETS
+        }
+    }
+
+    fun loadPageOrders(): Map<Int, List<String>> {
+        val raw = prefs.getString("page_orders", null) ?: return emptyMap()
+        return try {
+            val obj = JSONObject(raw)
+            val result = mutableMapOf<Int, List<String>>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val key = keys.next()
+                val index = key.toIntOrNull() ?: continue
+                val array = obj.optJSONArray(key) ?: continue
+                val packages = mutableListOf<String>()
+                for (i in 0 until array.length()) {
+                    val value = array.optString(i, "")
+                    if (value.isNotEmpty()) packages.add(value)
+                }
+                result[index] = packages
+            }
+            result
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    fun savePageOrders(orders: Map<Int, List<String>>) {
+        val obj = JSONObject()
+        orders.forEach { (index, packages) ->
+            obj.put(index.toString(), writeStringList(packages))
+        }
+        prefs.edit().putString("page_orders", obj.toString()).apply()
+    }
+
+    private fun writeStringList(values: List<String>): JSONArray {
+        val array = JSONArray()
+        values.forEach { array.put(it) }
+        return array
     }
 
     fun loadPages(): List<PageConfig>? {

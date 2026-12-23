@@ -4,6 +4,9 @@ import android.app.Application
 import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.hive.launcher.data.AppInfo
@@ -14,12 +17,18 @@ import dev.hive.launcher.data.LauncherSettings
 import dev.hive.launcher.data.LauncherStore
 import dev.hive.launcher.data.PageConfig
 import dev.hive.launcher.data.PlaytimeState
+import dev.hive.launcher.data.UpdateInfo
 import dev.hive.launcher.data.defaultPages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 import java.time.LocalDate
 import kotlin.math.max
 
@@ -61,6 +70,28 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val _showPageEditor = MutableStateFlow(false)
     val showPageEditor: StateFlow<Boolean> = _showPageEditor.asStateFlow()
 
+    private val _pageOrders = MutableStateFlow(store.loadPageOrders())
+    val pageOrders: StateFlow<Map<Int, List<String>>> = _pageOrders.asStateFlow()
+
+    private val _updateInfo = MutableStateFlow<UpdateInfo?>(null)
+    val updateInfo: StateFlow<UpdateInfo?> = _updateInfo.asStateFlow()
+
+    private val _updateChecking = MutableStateFlow(false)
+    val updateChecking: StateFlow<Boolean> = _updateChecking.asStateFlow()
+
+    private val _updateDownloading = MutableStateFlow(false)
+    val updateDownloading: StateFlow<Boolean> = _updateDownloading.asStateFlow()
+
+    private val _updateMessage = MutableStateFlow<String?>(null)
+    val updateMessage: StateFlow<String?> = _updateMessage.asStateFlow()
+
+    val currentVersion: String = runCatching {
+        val info = appContext.packageManager.getPackageInfo(appContext.packageName, 0)
+        info.versionName ?: "0.0.0"
+    }.getOrDefault("0.0.0")
+
+    private var lastUpdateCheckAt: Long = 0L
+
     private var pendingPackage: String? = null
     private var pendingIsGame: Boolean = false
     private var pendingStartedAt: Long = 0L
@@ -70,6 +101,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             store.savePages(defaultPages())
         }
         refreshApps()
+        checkForUpdates()
     }
 
     fun refreshApps() {
@@ -230,6 +262,62 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         _showPageEditor.value = visible
     }
 
+    fun addWidget(id: String) {
+        if (id in _settings.value.widgets) return
+        updateSettings { it.copy(widgets = it.widgets + id) }
+    }
+
+    fun removeWidget(id: String) {
+        updateSettings { it.copy(widgets = it.widgets.filterNot { widget -> widget == id }) }
+    }
+
+    fun setPageOrder(pageIndex: Int, order: List<String>) {
+        val next = _pageOrders.value.toMutableMap().apply { put(pageIndex, order) }
+        _pageOrders.value = next
+        store.savePageOrders(next)
+    }
+
+    fun reorderDock(newDock: List<DockEntry>) {
+        _dock.value = newDock
+        store.saveDock(newDock)
+    }
+
+    /**
+     * Drops one dock app onto another: both are removed from the dock and a
+     * named folder is placed where the first of them lived.
+     */
+    fun createFolderFromDockApps(sourcePackage: String, targetPackage: String, name: String) {
+        if (sourcePackage == targetPackage) return
+        val dock = _dock.value
+        val sourceIndex = dock.indexOfFirst { !it.isFolder && it.name == sourcePackage }
+        val targetIndex = dock.indexOfFirst { !it.isFolder && it.name == targetPackage }
+        if (sourceIndex < 0 || targetIndex < 0) return
+
+        val baseName = name.trim().take(14).ifEmpty { "Folder" }
+        var uniqueName = baseName
+        var suffix = 2
+        while (dock.any { it.isFolder && it.name == uniqueName }) {
+            val tail = " $suffix"
+            uniqueName = baseName.take((14 - tail.length).coerceAtLeast(1)) + tail
+            suffix++
+        }
+
+        val folder = DockEntry.folder(uniqueName, listOf(sourcePackage, targetPackage))
+        val insertAt = minOf(sourceIndex, targetIndex)
+        val nextDock = mutableListOf<DockEntry>()
+        dock.forEachIndexed { index, entry ->
+            val isDroppedApp = !entry.isFolder &&
+                (entry.name == sourcePackage || entry.name == targetPackage)
+            if (isDroppedApp) {
+                if (index == insertAt) nextDock.add(folder)
+            } else {
+                nextDock.add(entry)
+            }
+        }
+        _dock.value = nextDock
+        store.saveDock(nextDock)
+    }
+
     fun addFolder(name: String, appPackages: List<String>) {
         val cleanName = name.trim().take(14).ifEmpty { "Folder" }
         val next = _dock.value + DockEntry.folder(cleanName, appPackages)
@@ -263,6 +351,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         store.saveCustomIcons(emptyMap())
         oldIcons.forEach { store.deleteFile(it) }
         if (oldWallpaper != null) store.deleteFile(oldWallpaper)
+
+        _pageOrders.value = emptyMap()
+        store.savePageOrders(emptyMap())
     }
 
     // ---- launching + playtime ----
@@ -321,6 +412,171 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val next = pt.copy(byDay = byDay, totalByPackage = totals, lastPlayed = last)
         _playtime.value = next
         store.savePlaytime(next)
+    }
+
+    // ---- updates ----
+
+    fun checkForUpdates(force: Boolean = false) {
+        if (_updateChecking.value) return
+        val now = System.currentTimeMillis()
+        if (!force && now - lastUpdateCheckAt < 6 * 60 * 60 * 1000L) return
+        lastUpdateCheckAt = now
+        _updateChecking.value = true
+        viewModelScope.launch(Dispatchers.IO) {
+            val latest = runCatching { fetchLatestUpdate() }.getOrNull()
+            withContext(Dispatchers.Main) {
+                _updateChecking.value = false
+                if (latest == null) {
+                    _updateMessage.value = "Couldn't check for updates"
+                    return@withContext
+                }
+                if (isNewerVersion(latest.version, currentVersion)) {
+                    _updateInfo.value = latest
+                    _updateMessage.value = "Update available: v${latest.version}"
+                } else {
+                    _updateInfo.value = null
+                    _updateMessage.value = "You're up to date"
+                }
+            }
+        }
+    }
+
+    fun downloadAndInstallUpdate(info: UpdateInfo) {
+        if (_updateDownloading.value) return
+        if (info.downloadUrl.isBlank()) {
+            openReleasePage(info.releaseUrl)
+            return
+        }
+        _updateDownloading.value = true
+        _updateMessage.value = "Downloading update…"
+        viewModelScope.launch(Dispatchers.IO) {
+            val dir = File(appContext.filesDir, "updates").apply { mkdirs() }
+            val file = File(dir, "hive-launcher-${info.version}.apk")
+            val ok = downloadFile(info.downloadUrl, file)
+            withContext(Dispatchers.Main) {
+                _updateDownloading.value = false
+                if (ok) {
+                    _updateMessage.value = "Update downloaded — opening installer"
+                    launchInstaller(file)
+                } else {
+                    _updateMessage.value = "Update download failed"
+                }
+            }
+        }
+    }
+
+    private fun fetchLatestUpdate(): UpdateInfo? {
+        val connection = URL("https://api.github.com/repos/ScoutxDev/hive-launcher/releases/latest")
+            .openConnection() as HttpURLConnection
+        connection.connectTimeout = 15_000
+        connection.readTimeout = 15_000
+        connection.setRequestProperty("User-Agent", "HiveLauncher")
+        connection.setRequestProperty("Accept", "application/vnd.github+json")
+        try {
+            if (connection.responseCode !in 200..299) return null
+            val body = connection.inputStream.bufferedReader().use { it.readText() }
+            val json = JSONObject(body)
+            val version = json.optString("tag_name", "").trim().removePrefix("v")
+            if (version.isEmpty()) return null
+
+            var apkUrl = ""
+            val assets = json.optJSONArray("assets")
+            if (assets != null) {
+                for (i in 0 until assets.length()) {
+                    val asset = assets.optJSONObject(i) ?: continue
+                    val name = asset.optString("name", "")
+                    if (name.endsWith(".apk", ignoreCase = true)) {
+                        apkUrl = asset.optString("browser_download_url", "")
+                        if (apkUrl.isNotEmpty()) break
+                    }
+                }
+            }
+            return UpdateInfo(
+                version = version,
+                downloadUrl = apkUrl,
+                releaseUrl = json.optString("html_url", ""),
+            )
+        } catch (_: Exception) {
+            return null
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun isNewerVersion(latest: String, current: String): Boolean {
+        val latestParts = Regex("\\d+").findAll(latest)
+            .map { it.value.toIntOrNull() ?: 0 }.toList()
+        val currentParts = Regex("\\d+").findAll(current)
+            .map { it.value.toIntOrNull() ?: 0 }.toList()
+        val size = maxOf(latestParts.size, currentParts.size)
+        for (i in 0 until size) {
+            val a = latestParts.getOrElse(i) { 0 }
+            val b = currentParts.getOrElse(i) { 0 }
+            if (a != b) return a > b
+        }
+        return false
+    }
+
+    private fun downloadFile(urlString: String, dest: File): Boolean {
+        var current = urlString
+        repeat(6) {
+            val connection = (URL(current).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 15_000
+                readTimeout = 30_000
+                instanceFollowRedirects = false
+                setRequestProperty("User-Agent", "HiveLauncher")
+            }
+            val code = connection.responseCode
+            if (code in 300..399) {
+                val location = connection.getHeaderField("Location")
+                connection.disconnect()
+                if (location.isNullOrBlank()) return false
+                current = URL(URL(current), location).toString()
+            } else if (code == 200) {
+                return try {
+                    connection.inputStream.use { input ->
+                        dest.outputStream().use { output -> input.copyTo(output) }
+                    }
+                    true
+                } catch (_: Exception) {
+                    false
+                } finally {
+                    connection.disconnect()
+                }
+            } else {
+                connection.disconnect()
+                return false
+            }
+        }
+        return false
+    }
+
+    private fun launchInstaller(file: File) {
+        val context = appContext
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+            !context.packageManager.canRequestPackageInstalls()
+        ) {
+            val settingsIntent = Intent(
+                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:${context.packageName}"),
+            ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+            runCatching { context.startActivity(settingsIntent) }
+            return
+        }
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { context.startActivity(intent) }
+    }
+
+    private fun openReleasePage(url: String) {
+        if (url.isBlank()) return
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        runCatching { appContext.startActivity(intent) }
     }
 
     companion object {
