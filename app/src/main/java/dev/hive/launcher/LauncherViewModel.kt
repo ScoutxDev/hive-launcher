@@ -9,8 +9,10 @@ import android.provider.Settings
 import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import dev.hive.launcher.data.ALL_WIDGET_OPTIONS
 import dev.hive.launcher.data.AppInfo
 import dev.hive.launcher.data.AppRepository
+import dev.hive.launcher.data.BOTTOM_WIDGET_OPTIONS
 import dev.hive.launcher.data.DockEntry
 import dev.hive.launcher.data.IconStyle
 import dev.hive.launcher.data.LauncherSettings
@@ -19,6 +21,8 @@ import dev.hive.launcher.data.PageConfig
 import dev.hive.launcher.data.PlaytimeState
 import dev.hive.launcher.data.UpdateInfo
 import dev.hive.launcher.data.defaultPages
+import dev.hive.launcher.data.fittingWidgets
+import dev.hive.launcher.data.widgetsFit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -103,8 +107,23 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         if (store.loadPages() == null) {
             store.savePages(defaultPages())
         }
+        normalizeStoredWidgets()
         refreshApps()
         checkForUpdates()
+    }
+
+    private fun normalizeStoredWidgets() {
+        val settings = _settings.value
+        val top = settings.widgets
+            .distinct()
+            .filter { id -> ALL_WIDGET_OPTIONS.any { it.id == id } }
+            .let { ids -> if (widgetsFit(ids)) ids else fittingWidgets(ids) }
+        val bottom = settings.bottomWidgets
+            .distinct()
+            .filter { id -> BOTTOM_WIDGET_OPTIONS.any { it.id == id } }
+        if (top != settings.widgets || bottom != settings.bottomWidgets) {
+            updateSettings { it.copy(widgets = top, bottomWidgets = bottom) }
+        }
     }
 
     fun refreshApps() {
@@ -271,8 +290,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun addWidget(id: String) {
+        if (ALL_WIDGET_OPTIONS.none { it.id == id }) return
         if (id in _settings.value.widgets) return
-        updateSettings { it.copy(widgets = it.widgets + id) }
+        val next = _settings.value.widgets + id
+        if (!widgetsFit(next)) return
+        updateSettings { it.copy(widgets = next) }
     }
 
     fun removeWidget(id: String) {
@@ -280,10 +302,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun setWidgetOrder(order: List<String>) {
-        updateSettings { it.copy(widgets = order) }
+        val normalized = order
+            .distinct()
+            .filter { id -> ALL_WIDGET_OPTIONS.any { it.id == id } }
+        if (!widgetsFit(normalized)) return
+        updateSettings { it.copy(widgets = normalized) }
     }
 
     fun addBottomWidget(id: String) {
+        if (BOTTOM_WIDGET_OPTIONS.none { it.id == id }) return
         if (id in _settings.value.bottomWidgets) return
         updateSettings { it.copy(bottomWidgets = it.bottomWidgets + id) }
     }
@@ -293,7 +320,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun setBottomWidgetOrder(order: List<String>) {
-        updateSettings { it.copy(bottomWidgets = order) }
+        val normalized = order
+            .distinct()
+            .filter { id -> BOTTOM_WIDGET_OPTIONS.any { it.id == id } }
+        updateSettings { it.copy(bottomWidgets = normalized) }
     }
 
     fun setPageOrder(pageIndex: Int, order: List<String>) {

@@ -79,6 +79,64 @@ val BOTTOM_WIDGET_OPTIONS = ALL_WIDGET_OPTIONS.filter { it.id == "weather" || it
 
 val DEFAULT_BOTTOM_WIDGETS = listOf("weather", "recent")
 
+const val WIDGET_GRID_COLUMNS = 2
+const val WIDGET_GRID_ROWS = 2
+
+data class WidgetPlacement(
+    val id: String,
+    val row: Int,
+    val column: Int,
+    val columnSpan: Int,
+)
+
+/** Column span for the current widget set (Continue Playing is a full-width 2x1). */
+fun widgetColumnSpan(id: String): Int = if (id == "continue") WIDGET_GRID_COLUMNS else 1
+
+/**
+ * Packs widget ids into the fixed 2x2 grid. 1x1 widgets backfill empty cells so
+ * changing the order (or dropping a widget on another) never needs a third row.
+ */
+fun widgetPlacements(ids: List<String>): List<WidgetPlacement> {
+    val occupied = Array(WIDGET_GRID_ROWS) { BooleanArray(WIDGET_GRID_COLUMNS) }
+    val placements = mutableListOf<WidgetPlacement>()
+
+    for (id in ids) {
+        val span = widgetColumnSpan(id)
+        if (span >= WIDGET_GRID_COLUMNS) {
+            for (row in 0 until WIDGET_GRID_ROWS) {
+                if (occupied[row].none { it }) {
+                    occupied[row].fill(true)
+                    placements.add(WidgetPlacement(id, row, 0, WIDGET_GRID_COLUMNS))
+                    break
+                }
+            }
+        } else {
+            var placed = false
+            outer@ for (row in 0 until WIDGET_GRID_ROWS) {
+                for (column in 0 until WIDGET_GRID_COLUMNS) {
+                    if (!occupied[row][column]) {
+                        occupied[row][column] = true
+                        placements.add(WidgetPlacement(id, row, column, 1))
+                        placed = true
+                        break@outer
+                    }
+                }
+            }
+            if (!placed) continue
+        }
+    }
+
+    return placements.sortedWith(compareBy({ it.row }, { it.column }))
+}
+
+fun widgetsFit(ids: List<String>): Boolean = widgetPlacements(ids).size == ids.size
+
+/** Drops any widgets that would overflow the fixed 2x2 grid, preserving order. */
+fun fittingWidgets(ids: List<String>): List<String> {
+    val placed = widgetPlacements(ids).map { it.id }.toSet()
+    return ids.filter { it in placed }
+}
+
 data class LauncherSettings(
     val theme: String = "dark",
     val wallpaper: String = "aurora",

@@ -422,6 +422,7 @@ fun WidgetPickerOverlay(
     palette: LauncherPalette,
     onAdd: (String) -> Unit,
     onDismiss: () -> Unit,
+    emptyMessage: String = "All widgets are already added",
 ) {
     Box(
         modifier = Modifier
@@ -459,7 +460,7 @@ fun WidgetPickerOverlay(
                     modifier = Modifier.fillMaxWidth().height(80.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("All widgets are already added", color = palette.inkMuted, fontSize = 12.sp)
+                    Text(emptyMessage, color = palette.inkMuted, fontSize = 12.sp)
                 }
             } else {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
