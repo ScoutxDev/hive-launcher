@@ -1,0 +1,104 @@
+name: Emulator Smoke Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Build debug APK
+        run: ./gradlew assembleDebug
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Launch on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -no-audio -no-boot-anim
+          script: |
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb logcat -c
+            echo "--- displays (initial) ---"
+            adb shell dumpsys display | grep -E "mDisplayId=|DisplayDeviceInfo" | head -40 || true
+            echo "--- simulate a second display ---"
+            adb shell settings put global overlay_display_devices "1280x720/213" || true
+            sleep 6
+            echo "--- displays (after overlay) ---"
+            adb shell dumpsys display | grep -E "mDisplayId=|DisplayDeviceInfo" | head -40 || true
+            adb shell am start -n dev.hive.launcher/.MainActivity
+            sleep 15
+            adb logcat -d -v brief > logcat.txt
+            if grep -q "FATAL EXCEPTION" logcat.txt; then
+              echo "FATAL EXCEPTION FOUND"
+              tail -n 160 logcat.txt
+              exit 1
+            fi
+            if [ -n "$(adb shell pidof dev.hive.launcher | tr -d '\r')" ]; then
+              echo "APP RUNNING (after launch with second display)"
+            else
+              echo "APP NOT RUNNING"
+              tail -n 160 logcat.txt
+              exit 1
+            fi
+            echo "--- remove simulated second display ---"
+            adb shell settings delete global overlay_display_devices || true
+            sleep 5
+            adb logcat -d -v brief > logcat.txt
+            if grep -q "FATAL EXCEPTION" logcat.txt; then
+              echo "FATAL EXCEPTION AFTER DISPLAY REMOVAL"
+              tail -n 160 logcat.txt
+              exit 1
+            fi
+            if [ -n "$(adb shell pidof dev.hive.launcher | tr -d '\r')" ]; then
+              echo "APP STILL RUNNING"
+            else
+              echo "APP DIED AFTER DISPLAY REMOVAL"
+              tail -n 160 logcat.txt
+              exit 1
+            fi
+            echo "--- recovery check: relaunch ---"
+            adb shell am force-stop dev.hive.launcher
+            adb logcat -c
+            adb shell am start -n dev.hive.launcher/.MainActivity
+            sleep 10
+            adb logcat -d -v brief > logcat.txt
+            if [ -n "$(adb shell pidof dev.hive.launcher | tr -d '\r')" ]; then
+              echo "APP RUNNING AFTER RELAUNCH"
+            else
+              echo "APP FAILED AFTER RELAUNCH"
+              tail -n 160 logcat.txt
+              exit 1
+            fi
+
+      - name: Upload logcat
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-logcat
+          path: logcat.txt
+          if-no-files-found: ignore
