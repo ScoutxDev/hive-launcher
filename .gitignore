@@ -19,7 +19,9 @@ captures/
 .externalNativeBuild/
 .cxx/
 
-# Keystore private keys (the committed keystore is intentional for CI signing;
-# see README. If you generate a NEW production keystore, do NOT commit it here.)
+# Signing material must never be committed. Release builds in CI read the
+# keystore from GitHub Secrets (see README).
 *.jks
 *.keystore
+*.p12
+keystore/

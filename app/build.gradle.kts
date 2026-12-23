@@ -18,18 +18,25 @@ android {
 
     signingConfigs {
         create("release") {
-            storeFile = file("../keystore/hive-release.p12")
-            storePassword = "hive-launcher-2026"
-            keyAlias = "hive"
-            keyPassword = "hive-launcher-2026"
-            storeType = "pkcs12"
+            val keystorePath = System.getenv("KEYSTORE_PATH")
+            if (!keystorePath.isNullOrBlank()) {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS") ?: "hive"
+                keyPassword = System.getenv("KEY_PASSWORD")
+                storeType = "pkcs12"
+            }
         }
     }
 
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("release")
+            signingConfigs.findByName("release")?.let { releaseSigning ->
+                if (releaseSigning.storeFile != null) {
+                    signingConfig = releaseSigning
+                }
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
