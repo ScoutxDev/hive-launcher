@@ -13,27 +13,39 @@ layout on regular Android devices.
 
 ## Features
 
-- Boots as the device home screen (`HOME` intent)
+- Boots as the device home screen (`HOME` intent) and prompts to become the
+  default home app on first launch (also available in Settings)
 - **Apple-OS-style ribbon wallpaper** with four presets (Aurora, Sunset, Mint,
   Graphite), optional custom image, and a slow drift animation
 - **Circular icons** with three global styles:
   - **Minimal** — monochrome outline glyphs (default)
   - **Generic** — abstract outline shapes
   - **Color** — the real app icon
-- **Per-app icon customization** — long-press any app icon to choose a per-app
-  style or upload a custom icon
-- **Dock** — compact, centered, horizontally scrollable glass dock. Long-press
-  the dock background to create a folder; folder tiles show the folder name.
+- **Per-app icon customization** — long-press an app to enter edit mode, then
+  tap it to choose a per-app style or upload a custom icon
+- **Edit mode** — long-press any app or widget to make all icons shake; drag
+  apps to reorder them, drag one dock app onto another to create a named
+  folder, remove widgets with their X badge, and tap the top-right **+** to add
+  widgets
+- **Dock** — compact, centered, horizontally scrollable glass dock. Apps can be
+  reordered by dragging them; dropping one app on another creates a named
+  folder; folder tiles show the folder name
 - **Customizable pages** — three pages (Home / Games / Tools by default) with
   configurable name and content type (Widgets, Games & emulators, Tools, All
-  apps), plus search and an Edit pages editor
-- **Gaming widgets** — Continue Playing, Playtime (weekly tracking) and Battery
+  apps), horizontal swipe between pages, search and an Edit pages editor; the
+  second screen follows page changes
+- **Widgets** — Continue Playing, Playtime (weekly tracking), Battery, Weather
+  and Recent; widgets on the Home/widget page can be added or removed in edit
+  mode. The lower control panel also shows compact Weather and Recent widgets
 - **Settings app** — the "Hive Settings" icon opens a settings panel with theme,
   wallpaper presets, custom wallpaper upload, icon style, app labels, dock
-  visibility, glass blur, reduce motion and reset
+  visibility, glass blur, reduce motion, default-home shortcut and update check
+- **Update check** — on launch the app asks GitHub Releases for a newer build
+  and offers to download and open the installer; **Settings → Updates** can
+  check again
 - **Dual-screen support** — on a device with a secondary display, the touch
-  control panel (pages/search/edit pages) is shown on the second display via
-  Android `Presentation`; single-screen devices show that panel inline
+  control panel (pages/search/edit pages/recent/weather) is shown on the second
+  display via Android `Presentation`; single-screen devices show it inline
 - **Local-first** — settings are stored with SharedPreferences; uploaded icons
   and wallpapers are copied into the app's internal storage
 
@@ -43,9 +55,16 @@ layout on regular Android devices.
 - No suspend/resume or fast game switching yet
 - Playtime is tracked as the time between launching a game and returning to the
   launcher
+- The Weather widget is a static design placeholder until a weather data source
+  is added
 - Minimal/generic glyph mapping is heuristic
-- Dual-screen behavior has been compiled in CI but has not yet been tested on
-  physical AYN Thor hardware
+- The update checker relies on the public GitHub Releases API and the release
+  APK asset; installing the download still requires granting "install unknown
+  apps" to Hive Launcher
+- Widget add/remove customization currently applies to Widgets-type pages
+  (Home by default)
+- Dual-screen behavior has been verified in CI on an emulator with a simulated
+  second display, but has not yet been tested on physical AYN Thor hardware
 
 ## Download the APK
 
@@ -123,10 +142,12 @@ design/preview.html                      # interactive HTML design prototype
 - [x] iOS-style design port (wallpaper, icons, dock, folders, pages, widgets)
 - [x] Settings, per-app icon customization, custom icon/wallpaper upload
 - [x] Dual-screen control panel via `Presentation`
+- [x] In-app update check / download / installer hand-off
+- [x] Emulator smoke test with simulated second display
 - [ ] ROM scanning / platform detection / art scraping
 - [ ] Per-emulator launch pipeline
 - [ ] Suspend/resume and fast game switching
-- [ ] Auto-updater and crash reporting
+- [ ] Crash reporting
 
 ## License
 

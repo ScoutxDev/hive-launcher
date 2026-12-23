@@ -968,7 +968,9 @@ fun WidgetsDashboard(
         ?: apps.firstOrNull { it.isGame }
 
     val activeWidgets = remember(settings.widgets) {
-        settings.widgets.filter { id -> ALL_WIDGET_OPTIONS.any { it.id == id } }
+        settings.widgets
+            .filter { id -> ALL_WIDGET_OPTIONS.any { it.id == id } }
+            .distinct()
     }
 
     if (activeWidgets.isEmpty()) {
@@ -1575,7 +1577,7 @@ fun Dock(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                items(dock, key = { dockKey(it) }) { entry ->
+                items(dock) { entry ->
                     if (entry.isFolder) {
                         Box(
                             modifier = Modifier
