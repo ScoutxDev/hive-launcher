@@ -5,7 +5,7 @@ A Cocoon-Shell-style game launcher for Android, built from scratch with
 supports dual screens (e.g. the AYN Thor) while falling back to a single-screen
 layout on regular Android devices.
 
-> **Status:** v0.3.1 preview. The Android app implements the approved iOS-style
+> **Status:** v0.3.2 preview. The Android app implements the approved iOS-style
 > launcher design. The interactive HTML prototype that we iterated on lives at
 > [`design/preview.html`](design/preview.html) and opens in any browser.
 
@@ -35,9 +35,11 @@ layout on regular Android devices.
   apps), horizontal swipe between pages, search and an Edit pages editor; the
   second screen follows page changes
 - **Widgets** — Continue Playing, Playtime (weekly tracking), Battery, Weather
-  and Recent; widgets on the Home/widget page can be reordered, added or removed
-  in edit mode. The lower control panel also shows compact Weather and Recent
-  widgets, which can be reordered, removed or re-added from the bottom screen
+  and Recent; the Home widget area is a fixed 2×2 grid (no vertical widget
+  scrolling). Widgets can be reordered, added or removed in edit mode, and
+  adding is blocked when the grid has no room. The lower control panel also
+  shows compact Weather and Recent widgets, which can be reordered, removed or
+  re-added from the bottom screen
 - **Settings app** — the "Hive Settings" icon opens a settings panel with theme,
   wallpaper presets, custom wallpaper upload, icon style, app labels, dock
   visibility, glass blur, reduce motion, default-home shortcut and update check

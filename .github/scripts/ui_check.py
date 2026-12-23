@@ -131,6 +131,27 @@ def main():
     wait_for_desc("Add widget")
     print("UI CHECK: edit mode entered (Done + Add widget visible)")
 
+    print("UI CHECK: verify the 2x2 widget grid rejects an extra widget")
+    root = dump_ui()
+    add_nodes = find_desc(root, "Add widget")
+    if not add_nodes:
+        raise RuntimeError("no add-widget control in edit mode")
+    tap(*center(min(add_nodes, key=lambda node: center(node)[1])))
+    wait_for_text("No room. Remove a widget first.")
+    root = dump_ui()
+    max_y = max(
+        (bounds(node)[3] for node in root.iter("node") if node.attrib.get("bounds")),
+        default=640,
+    )
+    tap(5, max_y // 2)
+    deadline = time.time() + 8
+    while time.time() < deadline:
+        if not find_text(dump_ui(), "No room. Remove a widget first."):
+            break
+        time.sleep(0.5)
+    else:
+        raise RuntimeError("widget picker did not dismiss")
+
     print("UI CHECK: drag Playtime onto Battery")
     root = wait_for_text("Playtime")[0]
     playtime = find_text(root, "Playtime")[0]
