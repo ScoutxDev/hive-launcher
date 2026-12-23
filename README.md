@@ -5,7 +5,7 @@ A Cocoon-Shell-style game launcher for Android, built from scratch with
 supports dual screens (e.g. the AYN Thor) while falling back to a single-screen
 layout on regular Android devices.
 
-> **Status:** v0.2.0 preview. The Android app implements the approved iOS-style
+> **Status:** v0.2.1 preview. The Android app implements the approved iOS-style
 > launcher design. The interactive HTML prototype that we iterated on lives at
 > [`design/preview.html`](design/preview.html) and opens in any browser.
 

@@ -14,6 +14,9 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.lifecycle.ViewTreeLifecycleOwner
+import androidx.lifecycle.ViewTreeViewModelStoreOwner
+import androidx.savedstate.ViewTreeSavedStateRegistryOwner
 import dev.hive.launcher.ui.LauncherScreen
 import dev.hive.launcher.ui.SecondaryScreen
 
@@ -104,8 +107,14 @@ class MainActivity : ComponentActivity() {
             val presentation = Presentation(this, display)
             val composeView = ComposeView(presentation.context).apply {
                 setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
-                setContent { SecondaryScreen(viewModel) }
             }
+            // A Presentation's window does not inherit the Activity's owners, so a
+            // ComposeView hosted there must be given them explicitly or Compose
+            // throws ("no ViewTreeLifecycleOwner") as soon as the second display attaches.
+            ViewTreeLifecycleOwner.set(composeView, this)
+            ViewTreeViewModelStoreOwner.set(composeView, this)
+            ViewTreeSavedStateRegistryOwner.set(composeView, this)
+            composeView.setContent { SecondaryScreen(viewModel) }
             presentation.setContentView(composeView)
             presentation.setOnDismissListener {
                 if (secondaryPresentation === presentation) {
