@@ -195,6 +195,19 @@ def main():
     else:
         raise RuntimeError(f"Bottom widgets after add: {pref_list('bottom_widgets')}")
 
+    print("UI CHECK: drag Hive Settings onto Camera in the dock")
+    root, _ = wait_for_desc("Add widget")
+    settings_nodes = find_desc(root, "Hive Settings")
+    camera_nodes = find_desc(root, "Camera")
+    if not settings_nodes or not camera_nodes:
+        raise RuntimeError("dock apps not found")
+    drag(*center(settings_nodes[0]), *center(camera_nodes[0]))
+    root, _ = wait_for_text("Name your folder")
+    cancel_nodes = find_text(root, "Cancel")
+    if cancel_nodes:
+        tap(*center(cancel_nodes[0]))
+    print("UI CHECK: dock drag opened the folder-name prompt")
+
     print("UI CHECK PASSED")
 
 
